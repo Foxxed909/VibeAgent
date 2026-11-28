@@ -22,6 +22,9 @@ MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 WORKER_AUTH_PHRASE = "I AM AUTHORIZED TO TEST THIS TARGET"
 
 
+WORKER_TERMINAL_STATUSES = {"completed", "partial", "failed", "error", "cancelled", "canceled"}
+
+
 class WorkerError(RuntimeError):
     pass
 
@@ -332,7 +335,8 @@ def run_native_target(
             if on_worker_event:
                 on_worker_event(event)
 
-        if str(state.get("status") or "").lower() == "completed":
+        if str(state.get("status") or "").lower() in WORKER_TERMINAL_STATUSES:
+            # Return failed runs too, rather than polling them until timeout.
             return state
         if time.monotonic() >= deadline:
             raise WorkerError(f"native worker timed out; thread_id={thread_id}")

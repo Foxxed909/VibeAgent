@@ -148,7 +148,7 @@ code, kbd, samp, .mono { font-family: var(--mono); font-size: .9em; }
 .btn-block { width: 100%; }
 
 /* ---------- Forms ---------- */
-.field { display: grid; gap: 6px; min-width: 0; }
+.field { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .label { font-weight: 600; font-size: .88rem; color: var(--ink); }
 .label .opt { font-weight: 400; color: var(--ink-3); }
 .hint { font-size: .82rem; color: var(--ink-3); line-height: 1.45; }
@@ -248,5 +248,13 @@ table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 720px) {
   .shell-inner { padding: 0 16px; gap: 12px; }
+  /* The nav scrolls sideways on phones; fade the edge so cut-off links read as more. */
+  .shell-nav { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+  .shell-nav::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 480px) {
+  /* Keep the flag, drop the wordmark (still read by screen readers) so the nav fits. */
+  .shell .brand { font-size: 0; gap: 0; }
+  .shell-nav a { padding: 6px 8px; font-size: .86rem; }
   .foot-inner { padding: 24px 16px; }
 }

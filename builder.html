@@ -82,13 +82,9 @@
     <section class="sec unlock" id="locked" hidden>
       <div class="sec-head"><h2>Builder is locked</h2></div>
       <div class="sec-body">
-        <p class="hint" id="locked-msg">Paste your builder code, or the full <code>code:…%Foxxed909%Unlocked%…</code> link.</p>
-        <div class="field">
-          <label class="label" for="unlock-code">Builder code</label>
-          <input class="input mono" id="unlock-code" type="password" autocomplete="off" spellcheck="false" />
-        </div>
+        <p class="hint" id="locked-msg">Sign in with your builder code to open the owner console.</p>
         <p class="msg-error" id="unlock-error" role="alert" hidden></p>
-        <button class="btn btn-primary" id="unlock-btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>Unlock</button>
+        <a class="btn btn-primary" id="unlock-btn" href="/signin"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-key"/></svg>Sign in with builder code</a>
       </div>
     </section>
 
@@ -97,11 +93,11 @@
       <div class="page-head">
         <div>
           <h1>Builder <span class="pill">Unlocked</span></h1>
-          <p id="welcome">Owner console. Deployment keys, larger budgets, any model. Scope and ownership checks still apply.</p>
+          <p id="welcome">Owner console. Deployment keys, larger budgets, any model. Scope checks still apply; sites that aren't yours need a quick verification.</p>
         </div>
         <div class="actions">
           <button class="btn btn-sm" id="refresh-setup" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-refresh"/></svg>Re-check setup</button>
-          <button class="btn btn-sm" id="lock-btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>Lock</button>
+          <button class="btn btn-sm" id="lock-btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>Sign out</button>
         </div>
       </div>
 
@@ -187,11 +183,11 @@
             </div>
           </section>
 
-          <section class="sec" aria-labelledby="s-owner">
-            <div class="sec-head"><h2 id="s-owner">Ownership</h2><p>Every target must be proven yours</p></div>
+          <section class="sec" id="owner-sec" aria-labelledby="s-owner" hidden>
+            <div class="sec-head"><h2 id="s-owner">Verify these sites</h2><p>Not on your list of own sites yet</p></div>
             <div class="sec-body">
-              <ul class="owner-list" id="owner-list"><li><span class="hint">Add a target above.</span></li></ul>
-              <p class="hint">Your own sites approve in one click. Any other site: create a challenge, serve the token at <code>/.well-known/vibeagent-verification.txt</code> on that site, then confirm.</p>
+              <ul class="owner-list" id="owner-list"></ul>
+              <p class="hint">Create a challenge, serve the token at <code>/.well-known/vibeagent-verification.txt</code> on that site, then confirm. Your own sites (<span id="own-hosts"></span>) never need this.</p>
             </div>
           </section>
         </div>
@@ -247,12 +243,12 @@
       const {data} = await api("/api/builder");
       if (!data.unlocked) {
         $("console").hidden = true; $("locked").hidden = false;
-        if (data.configured === false) $("locked-msg").textContent = "Builder mode is turned off on this deployment.";
+        if (data.configured === false) { $("locked-msg").textContent = "Builder mode is turned off on this deployment."; $("unlock-btn").hidden = true; }
         return;
       }
       setup = data.setup || {};
       $("locked").hidden = true; $("console").hidden = false;
-      if (data.label) $("welcome").textContent = "Welcome back, " + data.label + ". Deployment keys, larger budgets, any model. Scope and ownership checks still apply.";
+      if (data.label) $("welcome").textContent = "Welcome back, " + data.label + ". Deployment keys, larger budgets, any model.";
       renderChecklist();
       chooseDefaultModel();
       renderOwners();
@@ -270,8 +266,12 @@
           setup.redis
             ? "Connected. Reports are saved and show up in the Workspace."
             : "Not connected. Builder runs still work; the report stays in this tab (download it). To save history: Vercel → Storage → Upstash Redis → Connect to this project, then redeploy."],
+        [setup.email_signin ? "ok" : "opt", "Email sign-in",
+          setup.email_signin
+            ? "On. Visitors can sign in at /signin with a one-time email link."
+            : "Off. To turn it on: connect Upstash Redis, then add RESEND_API_KEY and VIBE_AGENT_EMAIL_FROM (a sender on a domain verified in Resend) in Vercel env, and redeploy."],
         ["ok", "Your sites",
-          "One-click ownership: " + (setup.owner_approved_hosts || []).join(", ") + ". Other sites use a challenge file."],
+          "Approved automatically: " + (setup.owner_approved_hosts || []).join(", ") + ". Other sites need a one-time challenge file."],
       ];
       const list = $("checklist"); list.replaceChildren();
       for (const [state, title, text] of items) {
@@ -293,31 +293,27 @@
       else if (m.openai) sel.value = "gpt-6-luna";
     }
 
-    function isVerified(t) { return Boolean(proofs[t] || verifiedNoProof.has(t)); }
+    // The server accepts the owner's own hosts without a proof, so they never
+    // need the verification panel.
+    function ownHost(t) { return ((setup && setup.owner_approved_hosts) || []).includes(hostOf(t)); }
+    function isVerified(t) { return Boolean(ownHost(t) || proofs[t] || verifiedNoProof.has(t)); }
 
     function renderOwners() {
       const list = $("owner-list"); list.replaceChildren();
-      const ts = targets();
-      if (!ts.length) { list.appendChild(el("li")).appendChild(el("span", "hint", "Add a target above.")); return; }
-      const approved = new Set((setup && setup.owner_approved_hosts) || []);
-      for (const t of ts) {
+      const pending = targets().filter(t => !isVerified(t));
+      $("owner-sec").hidden = pending.length === 0;
+      $("own-hosts").textContent = ((setup && setup.owner_approved_hosts) || []).join(", ") || "none listed";
+      for (const t of pending) {
         const li = el("li");
         li.appendChild(el("span", "host", t));
-        const ok = isVerified(t);
-        li.appendChild(el("span", "st " + (ok ? "ok" : "todo"), ok ? "Verified" : "Not verified"));
-        if (!ok) {
-          const actions = el("div", "owner-actions");
-          if (approved.has(hostOf(t))) {
-            const b = el("button", "btn btn-sm btn-primary", "Approve (my host)"); b.type = "button";
-            b.onclick = () => verify(t, "approve"); actions.appendChild(b);
-          }
-          const c = el("button", "btn btn-sm", "Create challenge"); c.type = "button"; c.onclick = () => verify(t, "challenge");
-          const f = el("button", "btn btn-sm", "Confirm"); f.type = "button"; f.onclick = () => verify(t, "confirm");
-          actions.append(c, f); li.appendChild(actions);
-          if (challenges[t]) {
-            const ch = el("div", "challenge", "Serve this exact text at " + challenges[t].url + ":");
-            ch.appendChild(el("code", "", challenges[t].token)); li.appendChild(ch);
-          }
+        li.appendChild(el("span", "st todo", "Not verified"));
+        const actions = el("div", "owner-actions");
+        const c = el("button", "btn btn-sm", "Create challenge"); c.type = "button"; c.onclick = () => verify(t, "challenge");
+        const f = el("button", "btn btn-sm", "Confirm"); f.type = "button"; f.onclick = () => verify(t, "confirm");
+        actions.append(c, f); li.appendChild(actions);
+        if (challenges[t]) {
+          const ch = el("div", "challenge", "Serve this exact text at " + challenges[t].url + ":");
+          ch.appendChild(el("code", "", challenges[t].token)); li.appendChild(ch);
         }
         list.appendChild(li);
       }
@@ -397,7 +393,7 @@
       if (!ts.length) return showError("Add at least one target.");
       const dry = $("dry_run").checked;
       const unverified = ts.filter(t => !isVerified(t));
-      if (!dry && unverified.length) return showError("Verify ownership first: " + unverified.join(", "));
+      if (!dry && unverified.length) return showError("Verify these sites first (see below): " + unverified.join(", "));
       let model = $("model").value;
       if (model === "__custom") {
         model = $("custom-model").value.trim();
@@ -463,14 +459,6 @@
       URL.revokeObjectURL(url);
     });
     $("lock-btn").addEventListener("click", async () => { await api("/api/builder", {action: "lock"}); refresh(); });
-    $("unlock-btn").addEventListener("click", async () => {
-      const e = $("unlock-error"); e.hidden = true;
-      const {res, data} = await api("/api/builder", {action: "unlock", code: $("unlock-code").value});
-      $("unlock-code").value = "";
-      if (res.ok && data.unlocked) return refresh();
-      e.textContent = data.error || "Code not accepted."; e.hidden = false;
-    });
-    $("unlock-code").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("unlock-btn").click(); });
     async function unlockFromHash() {
       // /builder#code:<code>%Foxxed909%Unlocked%<name>
       let raw = location.hash.slice(1);

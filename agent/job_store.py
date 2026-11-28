@@ -93,6 +93,18 @@ def save_job(report: Dict[str, Any]) -> str:
         raise RuntimeError("Local report persistence failed") from exc
 
 
+def _decode_report(raw: Any) -> Optional[Dict[str, Any]]:
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8")
+    if isinstance(raw, str):
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            return None
+        return value if isinstance(value, dict) else None
+    return raw if isinstance(raw, dict) else None
+
+
 def load_job(job_id: str) -> Optional[Dict[str, Any]]:
     job_id = (job_id or "").strip()
     if not _valid_job_id(job_id):
@@ -151,12 +163,15 @@ def list_jobs(limit: int = 30, *, include_findings: bool = False) -> List[Dict[s
 
     if _kv_enabled():
         try:
-            ids = _kv_command("LRANGE", JOBS_INDEX_KEY, 0, limit - 1) or []
-            for job_id in ids:
-                job_id = job_id.decode("utf-8") if isinstance(job_id, bytes) else str(job_id)
-                if job_id in seen:
-                    continue
-                report = load_job(job_id)
+            ids = [
+                i.decode("utf-8") if isinstance(i, bytes) else str(i)
+                for i in (_kv_command("LRANGE", JOBS_INDEX_KEY, 0, limit - 1) or [])
+            ]
+            ids = [i for i in dict.fromkeys(ids) if _valid_job_id(i)]
+            # One MGET round trip instead of one GET per job.
+            raws = _kv_command("MGET", *[_kv_key(i) for i in ids]) if ids else []
+            for job_id, raw in zip(ids, raws or []):
+                report = _decode_report(raw)
                 if report:
                     seen.add(job_id)
                     reports.append(_job_summary(report, include_findings=include_findings))

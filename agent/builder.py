@@ -55,14 +55,14 @@ _ACTIVE: ContextVar[str] = ContextVar("vibeagent_builder_code", default="")
 
 
 def _expected_digest() -> str:
+    if (os.environ.get("VIBE_AGENT_BUILDER_DISABLED") or "").strip().lower() in {"1", "true", "yes"}:
+        return ""
     digest = (os.environ.get("VIBE_AGENT_BUILDER_CODE_SHA256") or "").strip().lower()
     if re.fullmatch(r"[0-9a-f]{64}", digest):
         return digest
     plain = (os.environ.get("VIBE_AGENT_BUILDER_CODE") or "").strip()
     if len(plain) >= MIN_CODE_LENGTH:
         return hashlib.sha256(plain.encode("utf-8")).hexdigest()
-    if (os.environ.get("VIBE_AGENT_BUILDER_DISABLED") or "").strip().lower() in {"1", "true", "yes"}:
-        return ""
     return DEFAULT_CODE_SHA256
 
 
@@ -295,5 +295,6 @@ def setup_status() -> dict:
         "models": models,
         "default_model": (env.get("VIBEAGENT_MODEL") or "").strip() or None,
         "owner_approved_hosts": sorted(owner_hosts()),
+        "email_signin": redis and has("RESEND_API_KEY") and has("VIBE_AGENT_EMAIL_FROM"),
         "queue_enabled": (env.get("VIBE_AGENT_QUEUE_ENABLED") or "").strip() in {"1", "true", "yes"},
     }

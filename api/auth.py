@@ -1,0 +1,128 @@
+"""/api/auth — user sign-in.
+
+GET                                   -> {signed_in, email?, methods}
+POST {action:"email_start", email}    -> emails a single-use sign-in link
+POST {action:"email_verify", token}   -> uses the link, sets the session cookie
+POST {action:"signout"}               -> ends the session
+
+Builder-code sign-in stays on /api/builder; ``methods.builder`` reports it here
+so the sign-in page can show both.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sys
+from http.server import BaseHTTPRequestHandler
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from agent import accounts, builder, rate_limit
+from api._security import apply_cors, check_rate_limit, read_json_body, require_allowed_origin
+
+_EMAIL_IP_LIMIT = int(os.environ.get("VIBE_AGENT_SIGNIN_IP_LIMIT") or "10")
+_EMAIL_ADDR_LIMIT = 3
+_WINDOW = 3600
+_VERIFY_LIMIT = 30
+
+
+class handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if not require_allowed_origin(self):
+            return
+        session = accounts.session_from_headers(self.headers)
+        body = {
+            "ok": True,
+            "signed_in": bool(session),
+            "methods": {
+                "email": accounts.email_configured(),
+                "builder": builder.is_configured(),
+                "google": False,
+                "enterprise_sso": False,
+            },
+            "builder_unlocked": builder.is_builder_request(self),
+        }
+        if session:
+            body["email"] = session.get("email")
+        return self._json(200, body)
+
+    def do_POST(self):
+        if not require_allowed_origin(self):
+            return
+        raw, error, code = read_json_body(self)
+        if error:
+            return self._json(code, {"ok": False, "error": error})
+        try:
+            data = json.loads((raw or b"{}").decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return self._json(400, {"ok": False, "error": "invalid JSON"})
+        if not isinstance(data, dict):
+            return self._json(400, {"ok": False, "error": "JSON body must be an object"})
+        action = str(data.get("action") or "").strip().lower()
+
+        if action == "signout":
+            accounts.end_session(self.headers)
+            return self._json(200, {"ok": True, "signed_in": False}, cookies=[accounts.clear_session_cookie()])
+
+        if action == "email_start":
+            if not check_rate_limit(self, "signin-email", _EMAIL_IP_LIMIT, _WINDOW):
+                return
+            try:
+                email = accounts.normalize_email(data.get("email"))
+                # Per-address cap too, so one inbox can't be flooded from many IPs.
+                addr_key = "rl:signin-addr:" + hashlib.sha256(email.encode()).hexdigest()[:24]
+                if not rate_limit.check(addr_key, _EMAIL_ADDR_LIMIT, _WINDOW).allowed:
+                    return self._json(429, {"ok": False, "error": "Too many sign-in emails for this address. Try again later."})
+                accounts.start_email_signin(email, accounts.public_base_url(self.headers.get("Host")))
+            except accounts.SignInError as exc:
+                return self._json(400, {"ok": False, "error": str(exc)})
+            except accounts.NotConfigured:
+                return self._json(503, {"ok": False, "error": "Email sign-in isn't set up on this deployment yet."})
+            except Exception:
+                return self._json(502, {"ok": False, "error": "Couldn't send the email. Try again shortly."})
+            # Same answer whether or not the address has signed in before.
+            return self._json(200, {"ok": True, "sent": True})
+
+        if action == "email_verify":
+            if not check_rate_limit(self, "signin-verify", _VERIFY_LIMIT, _WINDOW):
+                return
+            try:
+                result = accounts.finish_email_signin(data.get("token"))
+            except accounts.SignInError as exc:
+                return self._json(400, {"ok": False, "error": str(exc)})
+            except accounts.NotConfigured:
+                return self._json(503, {"ok": False, "error": "Email sign-in isn't set up on this deployment yet."})
+            except Exception:
+                return self._json(502, {"ok": False, "error": "Sign-in failed. Try again."})
+            return self._json(
+                200,
+                {"ok": True, "signed_in": True, "email": result["email"]},
+                cookies=[accounts.session_cookie(result["sid"])],
+            )
+
+        return self._json(400, {"ok": False, "error": "unsupported action"})
+
+    def do_OPTIONS(self):
+        if not require_allowed_origin(self):
+            return
+        self.send_response(204)
+        apply_cors(self)
+        self.end_headers()
+
+    def _json(self, code, body, cookies=None):
+        payload = json.dumps(body).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        for cookie in cookies or ():
+            self.send_header("Set-Cookie", cookie)
+        apply_cors(self)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def log_message(self, format, *args):
+        return

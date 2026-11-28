@@ -25,11 +25,20 @@ Nothing needs to be set in Vercel. Only the SHA-256 of the owner's code is in th
 
 To rotate the code, replace `DEFAULT_CODE_SHA256` with the SHA-256 of a new one; every old session stops working. `VIBE_AGENT_BUILDER_DISABLED=1` turns builder mode off.
 
-**What it unlocks:** no invite code and no keys in the browser (it uses the deployment's own keys, or Vercel AI Gateway with no key at all), a `max` depth (24 rounds / 120 tool calls), enterprise tier, stress up to ×50, any model ID, one-click ownership for your own sites (`OWNER_HOSTS` in `agent/builder.py`), challenge-file ownership for other sites without Redis, and live runs without Redis (the report stays in the tab).
+**What it unlocks:** no invite code and no keys in the browser (it uses the deployment's own keys, or Vercel AI Gateway with no key at all), a `max` depth (24 rounds / 120 tool calls), enterprise tier, stress up to ×50, any model ID, automatic ownership for your own sites (`OWNER_HOSTS` in `agent/builder.py`; the verify panel only appears for other sites), challenge-file ownership for other sites without Redis, and live runs without Redis (the report stays in the tab).
 
 **What it keeps:** exact-target scope, ownership proof for every target, and the network-safety guards.
 
 **Optional extras:** `OPENROUTER_API_KEY` for the free Nemotron model, and Upstash Redis (Vercel → Storage → Upstash Redis → Connect) for saved report history. The console's **Setup** panel shows which are present.
+
+## Sign in (`/signin`)
+
+Two ways in:
+
+- **Email link.** Enter an email, get a single-use link that expires in 15 minutes. The link opens `/signin`, which then confirms it with a POST, so email scanners that pre-fetch links can't use it up. Redis stores only SHA-256 hashes of link tokens and session IDs. The session cookie is HttpOnly, Secure, SameSite=Lax and lasts 30 days. Needs Upstash Redis plus `RESEND_API_KEY` and `VIBE_AGENT_EMAIL_FROM` (a sender on a domain verified in Resend). Set `VIBE_AGENT_PUBLIC_URL` to pin the link's host.
+- **Builder code.** The owner console unlock described above.
+
+Google and enterprise SSO are shown as "Soon" and are not wired up. A signed-in email account identifies the user; it does not yet grant scan access or scope runs to that user.
 
 ## Settings → Keys (bring your own provider)
 

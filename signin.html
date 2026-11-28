@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Sign in — VibeAgent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    body { background: var(--ground); }
+    .page { max-width: 980px; margin: 0 auto; padding: 56px 20px 96px; }
+    .intro { margin-bottom: 28px; max-width: 560px; }
+    .intro h1 { font-size: 2rem; font-weight: 700; font-stretch: 112%; letter-spacing: -.025em; line-height: 1.1; }
+    .intro p { color: var(--ink-2); margin-top: 8px; }
+    .cards { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; display: grid; gap: 18px; }
+    .card-head { display: grid; gap: 4px; }
+    .card-head .kicker { font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+    .card-head h2 { font-size: 1.15rem; font-weight: 700; }
+    .card-head p { color: var(--ink-2); font-size: .9rem; }
+    .card.builder { border-top: 3px solid var(--flag); }
+    form { display: grid; gap: 12px; }
+    .providers { display: grid; gap: 8px; }
+    .provider { justify-content: flex-start; width: 100%; min-height: 44px; }
+    .provider .soon { margin-left: auto; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
+    .divider { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; color: var(--ink-3); font-size: .8rem; }
+    .divider::before, .divider::after { content: ""; height: 1px; background: var(--line); }
+    .state { display: grid; gap: 12px; }
+    .state h2 { font-size: 1.15rem; font-weight: 700; display: flex; gap: 10px; align-items: center; }
+    .state h2 .icon { color: var(--ok); }
+    .state p { color: var(--ink-2); font-size: .92rem; }
+    .who { font-family: var(--mono); font-size: .86rem; overflow-wrap: anywhere; color: var(--ink); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .fine { font-size: .8rem; color: var(--ink-3); }
+    [hidden] { display: none !important; }
+    @media (max-width: 820px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 620px) {
+      .page { padding: 32px 16px 72px; }
+      .intro h1 { font-size: 1.6rem; }
+      .card { padding: 20px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell">
+    <div class="shell-inner">
+      <a href="/" class="brand"><svg class="brand-mark" aria-hidden="true"><use href="/assets/icons.svg#i-mark"/></svg>VibeAgent</a>
+      <nav class="shell-nav" aria-label="Primary">
+        <a href="/scan">New scan</a>
+        <a href="/app">Workspace</a>
+        <a href="/signin" aria-current="page">Sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="intro">
+      <h1>Sign in to VibeAgent</h1>
+      <p>Use your email to get a one-time sign-in link. The deployment owner can sign in to the builder console with their builder code.</p>
+    </div>
+
+    <div class="cards">
+      <!-- Account sign-in -->
+      <section class="card" aria-labelledby="acct-title">
+        <div id="acct-form-wrap">
+          <div class="card-head">
+            <span class="kicker">Your account</span>
+            <h2 id="acct-title">Sign in with email</h2>
+            <p>No password. We email you a link that works once and expires in 15 minutes.</p>
+          </div>
+          <form id="email-form" novalidate style="margin-top:18px">
+            <div class="field">
+              <label class="label" for="email">Email</label>
+              <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@company.com" required />
+            </div>
+            <p class="msg-error" id="email-error" role="alert" hidden></p>
+            <button class="btn btn-primary btn-lg" id="email-btn" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-mail"/></svg>Email me a sign-in link</button>
+            <p class="note" id="email-off" hidden><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-info"/></svg><span>Email sign-in isn't set up on this deployment yet.</span></p>
+          </form>
+          <div class="divider" style="margin:18px 0">or</div>
+          <div class="providers">
+            <button class="btn provider" type="button" disabled aria-describedby="soon-note"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-globe"/></svg>Continue with Google<span class="soon">Soon</span></button>
+            <button class="btn provider" type="button" disabled aria-describedby="soon-note"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-building"/></svg>Enterprise SSO<span class="soon">Soon</span></button>
+            <p class="fine" id="soon-note">Google and enterprise single sign-on are on the way. Use email for now.</p>
+          </div>
+        </div>
+
+        <div class="state" id="email-sent" hidden aria-live="polite">
+          <h2><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-mail"/></svg>Check your inbox</h2>
+          <p>If <span class="who" id="sent-to"></span> can sign in, a link is on its way. It works once and expires in 15 minutes.</p>
+          <div class="row"><button class="btn" id="use-other" type="button">Use a different email</button></div>
+        </div>
+
+        <div class="state" id="verifying" hidden aria-live="polite">
+          <h2>Signing you in…</h2>
+          <p id="verify-msg">Checking your link.</p>
+          <div class="row" id="verify-retry" hidden><a class="btn" href="/signin">Request a new link</a></div>
+        </div>
+
+        <div class="state" id="signed-in" hidden>
+          <h2><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-check"/></svg>Signed in</h2>
+          <p>You're signed in as <span class="who" id="who"></span>.</p>
+          <div class="row">
+            <a class="btn btn-primary" href="/app">Go to workspace</a>
+            <button class="btn" id="signout" type="button">Sign out</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Builder sign-in -->
+      <section class="card builder" aria-labelledby="builder-title">
+        <div id="builder-form-wrap">
+          <div class="card-head">
+            <span class="kicker">Deployment owner</span>
+            <h2 id="builder-title">Sign in with builder code</h2>
+            <p>Opens the builder console: deployment keys, larger budgets and any model.</p>
+          </div>
+          <form id="builder-form" novalidate style="margin-top:18px">
+            <div class="field">
+              <label class="label" for="builder-code">Builder code</label>
+              <input class="input mono" id="builder-code" type="password" autocomplete="current-password" spellcheck="false" required />
+              <p class="hint">The code alone, or the full <code>code:…%Foxxed909%Unlocked%…</code> link.</p>
+            </div>
+            <div class="field">
+              <label class="label" for="builder-name">Your name <span class="opt">· optional</span></label>
+              <input class="input" id="builder-name" autocomplete="nickname" maxlength="40" />
+            </div>
+            <p class="msg-error" id="builder-error" role="alert" hidden></p>
+            <button class="btn btn-lg" id="builder-btn" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-key"/></svg>Open builder</button>
+          </form>
+          <p class="note" id="builder-off" hidden style="margin-top:18px"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-info"/></svg><span>Builder mode is turned off on this deployment.</span></p>
+        </div>
+        <div class="state" id="builder-on" hidden>
+          <h2><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-check"/></svg>Builder unlocked</h2>
+          <p>This browser is signed in to the builder console.</p>
+          <div class="row">
+            <a class="btn btn-primary" href="/builder">Open builder</a>
+            <button class="btn" id="builder-lock" type="button">Sign out of builder</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const show = (id, on = true) => { $(id).hidden = !on; };
+
+    async function api(path, body) {
+      const res = await fetch(path, body
+        ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}
+        : {headers: {"Accept": "application/json"}});
+      const data = await res.json().catch(() => ({}));
+      return {res, data};
+    }
+
+    function setError(id, msg) { const e = $(id); e.textContent = msg || ""; e.hidden = !msg; }
+
+    function showAccount(view) {
+      for (const id of ["acct-form-wrap", "email-sent", "verifying", "signed-in"]) show(id, id === view);
+    }
+
+    async function loadStatus() {
+      let data = {};
+      try { ({data} = await api("/api/auth")); } catch { /* offline: leave forms usable */ }
+      const methods = data.methods || {};
+      if (data.signed_in) { $("who").textContent = data.email || ""; showAccount("signed-in"); }
+      else if ($("verifying").hidden) showAccount("acct-form-wrap");
+      const emailOn = methods.email !== false;
+      $("email").disabled = !emailOn; $("email-btn").disabled = !emailOn; show("email-off", !emailOn);
+      if (data.builder_unlocked) { show("builder-form-wrap", false); show("builder-on"); }
+      else {
+        show("builder-on", false); show("builder-form-wrap");
+        const builderOn = methods.builder !== false;
+        show("builder-form", builderOn); show("builder-off", !builderOn);
+      }
+    }
+
+    $("email-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      setError("email-error", "");
+      const email = $("email").value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError("email-error", "Enter a valid email address.");
+      const btn = $("email-btn"); btn.disabled = true;
+      try {
+        const {res, data} = await api("/api/auth", {action: "email_start", email});
+        if (!res.ok || !data.ok) return setError("email-error", data.error || "Couldn't send the link. Try again.");
+        $("sent-to").textContent = email;
+        showAccount("email-sent");
+      } catch {
+        setError("email-error", "Couldn't reach the server. Try again.");
+      } finally { btn.disabled = false; }
+    });
+
+    $("use-other").addEventListener("click", () => { $("email").value = ""; showAccount("acct-form-wrap"); $("email").focus(); });
+
+    $("signout").addEventListener("click", async () => {
+      await api("/api/auth", {action: "signout"}).catch(() => {});
+      showAccount("acct-form-wrap"); loadStatus();
+    });
+
+    async function verifyFromLink() {
+      const params = new URLSearchParams(location.search);
+      const token = params.get("token");
+      if (!token) return;
+      // Take the token out of the address bar and history straight away.
+      history.replaceState({}, "", "/signin");
+      showAccount("verifying");
+      try {
+        const {res, data} = await api("/api/auth", {action: "email_verify", token});
+        if (res.ok && data.ok) {
+          $("who").textContent = data.email || "";
+          showAccount("signed-in");
+          return;
+        }
+        $("verify-msg").textContent = data.error || "This link didn't work.";
+      } catch {
+        $("verify-msg").textContent = "Couldn't reach the server. Try the link again.";
+      }
+      document.querySelector("#verifying h2").textContent = "Couldn't sign you in";
+      show("verify-retry");
+    }
+
+    function splitBuilderInput(raw) {
+      let value = raw.trim().replace(/^.*#/, "").replace(/^\//, "");
+      try { value = decodeURIComponent(value); } catch { /* keep raw */ }
+      if (/^code:/i.test(value)) value = value.slice(5);
+      const marker = "%Foxxed909%Unlocked%";
+      const at = value.indexOf(marker);
+      return at >= 0 ? {code: value.slice(0, at), label: value.slice(at + marker.length)} : {code: value, label: ""};
+    }
+
+    $("builder-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      setError("builder-error", "");
+      const {code, label} = splitBuilderInput($("builder-code").value);
+      if (!code) return setError("builder-error", "Enter your builder code.");
+      const btn = $("builder-btn"); btn.disabled = true;
+      try {
+        const name = $("builder-name").value.trim() || label;
+        const {res, data} = await api("/api/builder", {action: "unlock", code, label: name});
+        $("builder-code").value = "";
+        if (res.ok && data.unlocked) { location.assign("/builder"); return; }
+        setError("builder-error", data.error || "That code wasn't accepted.");
+      } catch {
+        setError("builder-error", "Couldn't reach the server. Try again.");
+      } finally { btn.disabled = false; }
+    });
+
+    $("builder-lock").addEventListener("click", async () => {
+      await api("/api/builder", {action: "lock"}).catch(() => {});
+      loadStatus();
+    });
+
+    verifyFromLink().finally(loadStatus);
+  </script>
+</body>
+</html>

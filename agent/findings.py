@@ -73,7 +73,7 @@ _HIGH_IMPACT_MISSING = {
 }
 
 # CORS wildcard without credentials is still an observed misconfiguration
-_CORS_WILDCARD_PATTERNS = ("acao: *", "access-control-allow-origin: *")
+_CORS_WILDCARD_PATTERNS = ("acao: *", "access-control-allow-origin: *", "acao='*'", 'acao="*"')
 
 
 def _normalize_severity(tool: str, line: str) -> str:
@@ -93,8 +93,8 @@ def _normalize_severity(tool: str, line: str) -> str:
             return "high"
         return "medium"
 
-    # CRITICAL in tool output means critical — not silently downgraded
-    if "critical" in text:
+    # CRITICAL: in tool output means critical — not silently downgraded
+    if text.startswith("critical:"):
         return "critical"
 
     if "observed:" in text:
@@ -122,7 +122,7 @@ def _validation_status(tool: str, line: str) -> str:
     if "observed:" in text:
         return "observed"
 
-    if "critical" in text:
+    if text.startswith("critical:"):
         return "observed"
 
     if "possible exposure" in text:

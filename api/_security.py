@@ -82,6 +82,13 @@ def require_operator_scan_access(handler) -> bool:
     return False
 
 
+def has_operator_token(handler) -> bool:
+    """Silent check: does the request carry the configured operator token?"""
+    expected = (os.environ.get("VIBE_AGENT_API_TOKEN") or "").strip()
+    supplied = _header_token(handler, "X-VibeAgent-Token")
+    return bool(expected and supplied and hmac.compare_digest(supplied.encode(), expected.encode()))
+
+
 def require_scan_access(handler, access_code: Optional[str]) -> bool:
     """Fail closed for paid/model-backed scans unless an operator configured access."""
     api_token = (os.environ.get("VIBE_AGENT_API_TOKEN") or "").strip()
@@ -219,7 +226,8 @@ def _client_ip(handler) -> str:
 
     X-Forwarded-For is set by Vercel’s edge and contains a comma-separated list
     with the originating client IP first.  CF-Connecting-IP is set by Cloudflare
-    when the deployment sits behind it.
+    when the deployment sits behind it. These headers are only trustworthy
+    behind such a proxy; on a bare host a client can set them itself.
     """
     for header in ("X-Forwarded-For", "X-Real-Ip", "CF-Connecting-IP"):
         val = (handler.headers.get(header) or "").split(",")[0].strip()
@@ -231,13 +239,14 @@ def _client_ip(handler) -> str:
 def rate_limit_key(handler, bucket: str) -> str:
     """Build a per-client rate-limit key for *bucket*.
 
-    Authenticated callers (those presenting a valid X-VibeAgent-Token) are
-    keyed by a short hash of their token so they get an independent bucket from
-    anonymous traffic and cannot be blocked by IP rotation.  Anonymous callers
-    are keyed by IP.
+    Callers presenting the *valid* operator token get their own bucket so
+    anonymous traffic can't exhaust it. Any other token is ignored and the
+    caller is keyed by IP: otherwise every random token would get a fresh
+    bucket and the limiter (and its brute-force protection) would be void.
     """
     token = _header_token(handler, "X-VibeAgent-Token")
-    if token:
+    expected = (os.environ.get("VIBE_AGENT_API_TOKEN") or "").strip()
+    if token and expected and hmac.compare_digest(token.encode(), expected.encode()):
         digest = hashlib.sha256(token.encode()).hexdigest()[:16]
         return f"rl:{bucket}:tok:{digest}"
     return f"rl:{bucket}:ip:{_client_ip(handler)}"

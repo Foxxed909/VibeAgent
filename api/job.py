@@ -7,11 +7,11 @@ import sys
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
-from api._security import apply_cors, require_allowed_origin
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
+
+from api._security import apply_cors, require_allowed_origin
 
 from agent.job_store import load_job, backend_name
 

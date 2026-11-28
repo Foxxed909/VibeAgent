@@ -43,7 +43,7 @@ class LandingPageTests(unittest.TestCase):
 
     def test_landing_copy_matches_current_agent_surface(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Two agents. Local or worker-backed tools. One evidence model.", html)
+        self.assertIn("Two agents. One evidence model.", html)
         self.assertIn('href="/app"', html)
         self.assertNotIn("Full VibeHacking tool surface", html)
         self.assertNotIn("<strong>*.vercel.app</strong> allowed", html)
