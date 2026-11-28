@@ -24,7 +24,7 @@ class AgentModeTests(unittest.TestCase):
     def test_names_and_prompts_are_distinct(self):
         self.assertEqual("VibeAgent", agent_name("vibe"))
         self.assertEqual("BreakAgent", agent_name("break"))
-        self.assertIn("surface discovery", get_system_prompt("vibe"))
+        self.assertIn("attack graph", get_system_prompt("vibe"))
         self.assertIn("validation-focused", get_system_prompt("break"))
 
     def test_breakagent_dry_run_uses_break_policy(self):
