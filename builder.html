@@ -471,7 +471,23 @@
       e.textContent = data.error || "Code not accepted."; e.hidden = false;
     });
     $("unlock-code").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("unlock-btn").click(); });
-    refresh();
+    async function unlockFromHash() {
+      // /builder#code:<code>%Foxxed909%Unlocked%<name>
+      let raw = location.hash.slice(1);
+      if (!/^code:/i.test(raw)) return;
+      history.replaceState({}, "", "/builder");
+      try { raw = decodeURIComponent(raw); } catch { /* keep raw */ }
+      const marker = "%Foxxed909%Unlocked%";
+      const rest = raw.slice(5);
+      const at = rest.indexOf(marker);
+      const code = at >= 0 ? rest.slice(0, at) : rest;
+      const label = at >= 0 ? rest.slice(at + marker.length) : "";
+      const {res, data} = await api("/api/builder", {action: "unlock", code, label});
+      if (!(res.ok && data.unlocked)) {
+        const e = $("unlock-error"); e.textContent = data.error || "Code not accepted."; e.hidden = false;
+      }
+    }
+    unlockFromHash().finally(refresh);
   </script>
 </body>
 </html>

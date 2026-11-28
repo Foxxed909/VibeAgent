@@ -16,8 +16,10 @@ The quality loop is bounded and evidence-led: deterministic baseline, model-guid
 A private console for the deployment owner at `/builder`. Unlock it by visiting:
 
 ```
-https://vibe-agent-six.vercel.app/code:<your code>%Foxxed909%Unlocked%<your name>
+https://vibe-agent-six.vercel.app/#code:<your code>%Foxxed909%Unlocked%<your name>
 ```
+
+Keep the `#`. Without it, Vercel rejects the `%` signs as malformed URL escapes before the page loads. Text after `#` never leaves the browser.
 
 Nothing needs to be set in Vercel. Only the SHA-256 of the owner's code is in the repo (`DEFAULT_CODE_SHA256` in `agent/builder.py`). The code is long and random, so the hash can't be reversed or guessed. The browser keeps the code in an HttpOnly cookie for 30 days and the server re-checks it on every request. The code is removed from the address bar right away. You can also paste the code on `/builder`.
 

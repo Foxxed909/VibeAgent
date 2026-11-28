@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+    // Owner shortcut: /#code:<code>%Foxxed909%Unlocked%<name>. Text after "#"
+    // never leaves the browser, so the % signs can't break the request.
+    if (/^#code:/i.test(location.hash)) location.replace("/builder" + location.hash);
+  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VibeAgent — Authorized security testing that stops at your property line</title>
