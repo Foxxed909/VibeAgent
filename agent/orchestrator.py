@@ -876,7 +876,7 @@ def _parse_api_hits(base: str, stdout: str) -> List[str]:
     """
     hits = []
     for line in (stdout or "").splitlines():
-        arrow = "\u2192" if "\u2192" in line else ("->" if "->" in line else None)
+        arrow = "\u2192" if "\u2192" in line else ("->"if "->" in line else None)
         if arrow is None:
             continue
         if "CHALLENGE" in line:
