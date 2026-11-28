@@ -21,7 +21,8 @@ _ROUTES = [
     "GET  /api/jobs?include=findings",
     "GET  /api/events?id=  (SSE job events)",
     "GET  /api/report?id=&format=json|sarif",
-    "POST /api/waitlist",
+    "GET  /api/auth  POST /api/auth  (sign-in)",
+    "GET  /api/builder  POST /api/builder  (owner console)",
 ]
 
 

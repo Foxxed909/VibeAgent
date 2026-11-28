@@ -39,6 +39,15 @@ class HandlerImportTests(unittest.TestCase):
         self.assertIn(b'"ok": true', h.wfile.getvalue())
 
 
+class VercelLimitTests(unittest.TestCase):
+    def test_function_count_fits_vercel_hobby(self):
+        # Vercel Hobby deploys at most 12 serverless functions; a 13th fails
+        # the whole deployment. Files starting with "_" are not functions.
+        api_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/api"
+        functions = [f for f in os.listdir(api_dir) if f.endswith(".py") and not f.startswith("_")]
+        self.assertLessEqual(len(functions), 12, sorted(functions))
+
+
 class RateLimitKeyTests(unittest.TestCase):
     def _h(self, token):
         return SimpleNamespace(headers={"X-VibeAgent-Token": token, "X-Forwarded-For": "203.0.113.9"})
