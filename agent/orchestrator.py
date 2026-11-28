@@ -870,12 +870,22 @@ def _run_one_tool(name, args, auth, report, emit, profile: DepthProfile, *, work
 def _parse_api_hits(base: str, stdout: str) -> List[str]:
     """Extract follow-up URLs from api_finder output lines.
 
-    api_finder emits lines of the form:  /path/to/endpoint \u2192 <status> ...
-    The former FOUND/em-dash branch matched a format that no longer exists and
-    has been removed to avoid silently swallowing lines.
+    Portable api_finder emits lines of the form:  /path/to/endpoint \u2192 <status> ...
+    The native VibeHacking worker emits ``FOUND \u2014 https://<host>/path`` with
+    the host redacted; those are re-anchored onto the in-scope base URL.
     """
     hits = []
     for line in (stdout or "").splitlines():
+        if "FOUND" in line and "\u2014" in line:
+            candidate = line.split("\u2014", 1)[1].strip().split()[0].strip(".,;()")
+            if "://<host>" in candidate:
+                suffix = candidate.split("://<host>", 1)[1]
+                if suffix.startswith("/"):
+                    hits.append(base.rstrip("/") + suffix)
+                    continue
+            if candidate.startswith(("http://", "https://")):
+                hits.append(candidate)
+                continue
         arrow = "\u2192" if "\u2192" in line else ("->"if "->" in line else None)
         if arrow is None:
             continue
