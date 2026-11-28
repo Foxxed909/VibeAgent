@@ -34,6 +34,7 @@ from .worker_client import (
     target_host,
 )
 from .target_verification import is_target_verified
+from .builder import active_proof_valid
 from .request_context import (
     reset_cookie,
     reset_provider_keys,
@@ -171,6 +172,7 @@ def _run_job_impl(
 
     verified_targets = {
         target: is_target_verified(target, (ownership_proofs or {}).get(target))
+        or active_proof_valid(target, (ownership_proofs or {}).get(target))
         for target in auth.targets
     }
 
@@ -761,7 +763,8 @@ def _run_native_worker_job(
         raise WorkerError("native-worker backend currently requires exactly one target per job")
 
     target = auth.targets[0]
-    if not is_target_verified(target, (ownership_proofs or {}).get(target)):
+    if not (is_target_verified(target, (ownership_proofs or {}).get(target))
+            or active_proof_valid(target, (ownership_proofs or {}).get(target))):
         raise WorkerError(
             "native-worker target ownership is not verified; complete the /.well-known/vibeagent-verification.txt challenge first"
         )

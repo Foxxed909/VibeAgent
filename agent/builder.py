@@ -1,20 +1,22 @@
 """Builder mode: the deployment owner's unlocked console.
 
-Unlocked by a private code that only the deployment owner knows. The code is
-configured server-side (never shipped to the browser) as either:
+Unlocked by visiting ``/code:<code>%Foxxed909%Unlocked%<name>``. Nothing has to
+be configured on Vercel: only the SHA-256 of the owner's code is committed
+(``DEFAULT_CODE_SHA256``). The code is long and random, so the public hash
+cannot be reversed or guessed. ``VIBE_AGENT_BUILDER_CODE_SHA256`` or
+``VIBE_AGENT_BUILDER_CODE`` in the environment override it, if ever wanted.
 
-* ``VIBE_AGENT_BUILDER_CODE_SHA256`` — hex SHA-256 of the code (preferred), or
-* ``VIBE_AGENT_BUILDER_CODE`` — the code itself (at least 12 characters).
-
-A correct code is exchanged for a signed, expiring, HttpOnly session cookie.
-Changing the code invalidates every existing builder session.
+Because no server secret exists, the session cookie carries the code itself
+(HttpOnly, Secure, SameSite=Strict) and is re-checked on every request.
+Ownership challenges and proofs for builder runs are signed with a key derived
+from that code, so they work without Redis or a verification secret.
 
 What builder mode unlocks:
-* no invite code and no per-user provider keys (deployment keys are used);
+* no invite code and no per-user provider keys (deployment keys, or Vercel
+  AI Gateway with no key);
 * the ``max`` depth profile, enterprise tier and org-managed stress;
 * any well-formed model ID, not only the public allowlist;
-* hosts in ``VIBE_AGENT_OWNER_APPROVED_HOSTS`` can be approved from the
-  console without the operator API token;
+* one-click ownership for the owner's own hosts (``OWNER_HOSTS``);
 * scans still run (reports stay in the browser) when Redis is missing.
 
 What it deliberately keeps: exact-target scope, ownership verification of
@@ -33,14 +35,23 @@ import time
 from contextvars import ContextVar
 from http.cookies import SimpleCookie
 from typing import Optional
+from urllib.parse import urlsplit
+
+# SHA-256 of the owner's builder code. Rotate by replacing this value.
+DEFAULT_CODE_SHA256 = "10f5915f7ee18a2c0500683c1f84f987e3e65e3c090f9e676aa6a70c1a14a686"
+# The owner's own sites: approved for builder runs in one click.
+OWNER_HOSTS = {"vibe-agent-six.vercel.app"}
 
 COOKIE_NAME = "va_builder"
-SESSION_TTL = int(os.environ.get("VIBE_AGENT_BUILDER_SESSION_TTL") or str(7 * 24 * 3600))
+LABEL_COOKIE = "va_builder_name"
+SESSION_TTL = int(os.environ.get("VIBE_AGENT_BUILDER_SESSION_TTL") or str(30 * 24 * 3600))
+PROOF_TTL = 7 * 24 * 3600
 MIN_CODE_LENGTH = 12
 CUSTOM_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,159}$")
 URL_MARKER = "%Foxxed909%Unlocked%"
+VERIFY_PATH = "/.well-known/vibeagent-verification.txt"
 
-_ACTIVE: ContextVar[bool] = ContextVar("vibeagent_builder_active", default=False)
+_ACTIVE: ContextVar[str] = ContextVar("vibeagent_builder_code", default="")
 
 
 def _expected_digest() -> str:
@@ -50,7 +61,9 @@ def _expected_digest() -> str:
     plain = (os.environ.get("VIBE_AGENT_BUILDER_CODE") or "").strip()
     if len(plain) >= MIN_CODE_LENGTH:
         return hashlib.sha256(plain.encode("utf-8")).hexdigest()
-    return ""
+    if (os.environ.get("VIBE_AGENT_BUILDER_DISABLED") or "").strip().lower() in {"1", "true", "yes"}:
+        return ""
+    return DEFAULT_CODE_SHA256
 
 
 def is_configured() -> bool:
@@ -78,11 +91,6 @@ def check_code(raw: Optional[str]) -> bool:
     return hmac.compare_digest(supplied, expected)
 
 
-def _signing_key() -> bytes:
-    expected = _expected_digest()
-    return hashlib.sha256(("vibeagent-builder-session|" + expected).encode("utf-8")).digest()
-
-
 def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
 
@@ -91,60 +99,158 @@ def _unb64(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
 
 
-def issue_session(label: str = "") -> str:
-    payload = {"exp": int(time.time()) + SESSION_TTL, "label": (label or "")[:40]}
-    body = _b64(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
-    sig = _b64(hmac.new(_signing_key(), body.encode("ascii"), hashlib.sha256).digest())
-    return body + "." + sig
-
-
-def read_session(token: Optional[str]) -> Optional[dict]:
-    if not token or not is_configured() or "." not in token or len(token) > 512:
-        return None
-    body, sig = token.rsplit(".", 1)
-    expected = _b64(hmac.new(_signing_key(), body.encode("ascii"), hashlib.sha256).digest())
-    if not hmac.compare_digest(sig, expected):
-        return None
+def _cookies(headers) -> SimpleCookie:
+    jar = SimpleCookie()
     try:
-        payload = json.loads(_unb64(body))
+        jar.load(headers.get("Cookie") or "")
     except Exception:
-        return None
-    if not isinstance(payload, dict) or int(payload.get("exp") or 0) < time.time():
-        return None
-    return payload
+        pass
+    return jar
 
 
 def session_from_headers(headers) -> Optional[dict]:
-    raw = headers.get("Cookie") or ""
-    if COOKIE_NAME not in raw:
+    """Return {"code", "label"} when the request carries a valid builder cookie."""
+    jar = _cookies(headers)
+    morsel = jar.get(COOKIE_NAME)
+    if not morsel or not morsel.value or len(morsel.value) > 512:
         return None
     try:
-        jar = SimpleCookie()
-        jar.load(raw)
+        code = _unb64(morsel.value).decode("utf-8")
     except Exception:
         return None
-    morsel = jar.get(COOKIE_NAME)
-    return read_session(morsel.value if morsel else None)
+    if not check_code(code):
+        return None
+    label_m = jar.get(LABEL_COOKIE)
+    label = ""
+    if label_m and label_m.value:
+        try:
+            label = _unb64(label_m.value).decode("utf-8")[:40]
+        except Exception:
+            label = ""
+    return {"code": extract_code(code), "label": label}
 
 
 def is_builder_request(handler) -> bool:
     return session_from_headers(handler.headers) is not None
 
 
-def session_cookie(token: str) -> str:
-    return (
-        f"{COOKIE_NAME}={token}; Path=/; Max-Age={SESSION_TTL}; "
-        "HttpOnly; Secure; SameSite=Strict"
-    )
+def session_cookies(code: str, label: str = "") -> list[str]:
+    attrs = f"Path=/; Max-Age={SESSION_TTL}; Secure; SameSite=Strict"
+    return [
+        f"{COOKIE_NAME}={_b64(extract_code(code).encode('utf-8'))}; {attrs}; HttpOnly",
+        f"{LABEL_COOKIE}={_b64((label or '')[:40].encode('utf-8'))}; {attrs}; HttpOnly",
+    ]
 
 
-def clear_cookie() -> str:
-    return f"{COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
+def clear_cookies() -> list[str]:
+    attrs = "Path=/; Max-Age=0; Secure; SameSite=Strict; HttpOnly"
+    return [f"{COOKIE_NAME}=; {attrs}", f"{LABEL_COOKIE}=; {attrs}"]
+
+
+# ---------------------------------------------------------------------------
+# Ownership proofs for builder runs, keyed by the owner's code.
+# ---------------------------------------------------------------------------
+
+class BuilderVerificationError(ValueError):
+    pass
+
+
+def _key(code: str) -> bytes:
+    return hashlib.sha256(("vibeagent-builder-verify|" + extract_code(code)).encode("utf-8")).digest()
+
+
+def exact_https_host(target: str) -> str:
+    raw = (target or "").strip()
+    if "*" in raw:
+        raise BuilderVerificationError("wildcard targets cannot be ownership-verified")
+    try:
+        parsed = urlsplit(raw if "://" in raw else "https://" + raw)
+        port = parsed.port
+    except ValueError as exc:
+        raise BuilderVerificationError("invalid target URL") from exc
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if parsed.scheme != "https" or not host or parsed.username or parsed.password or port not in (None, 443):
+        raise BuilderVerificationError("ownership verification requires an exact HTTPS target")
+    return host
+
+
+def owner_hosts() -> set[str]:
+    extra = {
+        h.strip().lower().rstrip(".")
+        for h in (os.environ.get("VIBE_AGENT_OWNER_APPROVED_HOSTS") or "").split(",")
+        if h.strip() and "*" not in h and "/" not in h and ":" not in h
+    }
+    return set(OWNER_HOSTS) | extra
+
+
+def challenge_token(code: str, host: str) -> str:
+    mac = hmac.new(_key(code), ("challenge|" + host).encode("utf-8"), hashlib.sha256).digest()
+    return "vibeagent-builder-" + _b64(mac)[:40]
+
+
+def issue_proof(code: str, host: str) -> str:
+    body = _b64(json.dumps({"h": host, "exp": int(time.time()) + PROOF_TTL}, separators=(",", ":")).encode())
+    sig = _b64(hmac.new(_key(code), ("proof|" + body).encode("ascii"), hashlib.sha256).digest())
+    return "vab." + body + "." + sig
+
+
+def proof_valid(code: str, target: str, proof: Optional[str]) -> bool:
+    try:
+        host = exact_https_host(target)
+    except BuilderVerificationError:
+        return False
+    if host in owner_hosts():
+        return True
+    if not proof or not proof.startswith("vab.") or proof.count(".") != 2 or len(proof) > 512:
+        return False
+    _, body, sig = proof.split(".")
+    expected = _b64(hmac.new(_key(code), ("proof|" + body).encode("ascii"), hashlib.sha256).digest())
+    if not hmac.compare_digest(sig, expected):
+        return False
+    try:
+        payload = json.loads(_unb64(body))
+    except Exception:
+        return False
+    return payload.get("h") == host and int(payload.get("exp") or 0) >= time.time()
+
+
+def verify_action(code: str, target: str, action: str) -> dict:
+    host = exact_https_host(target)
+    if action == "approve":
+        if host not in owner_hosts():
+            raise BuilderVerificationError("this host is not one of your listed sites; use a challenge instead")
+        return {"host": host, "verified": True, "proof": issue_proof(code, host), "mode": "builder"}
+    if action == "challenge":
+        return {
+            "host": host,
+            "token": challenge_token(code, host),
+            "path": VERIFY_PATH,
+            "verification_url": "https://" + host + VERIFY_PATH,
+            "mode": "builder",
+        }
+    if action == "confirm":
+        from .net_safety import NetworkSafetyError, request_url
+
+        try:
+            response = request_url(
+                "https://" + host + VERIFY_PATH,
+                headers={"User-Agent": "VibeAgent-OwnershipVerifier/1.0", "Accept": "text/plain"},
+                timeout=10, max_bytes=4096, require_https=True,
+            )
+        except NetworkSafetyError as exc:
+            raise BuilderVerificationError(str(exc)) from exc
+        if response.status != 200:
+            raise BuilderVerificationError(f"verification URL returned HTTP {response.status}")
+        actual = response.body.decode("utf-8", errors="replace").strip()
+        if not hmac.compare_digest(actual, challenge_token(code, host)):
+            raise BuilderVerificationError("verification token did not match")
+        return {"host": host, "verified": True, "proof": issue_proof(code, host), "mode": "builder"}
+    raise BuilderVerificationError("unsupported verification action")
 
 
 # Per-request flag consulted by the model router.
-def activate():
-    return _ACTIVE.set(True)
+def activate(code: str):
+    return _ACTIVE.set(extract_code(code))
 
 
 def deactivate(token) -> None:
@@ -152,7 +258,13 @@ def deactivate(token) -> None:
 
 
 def is_active() -> bool:
-    return _ACTIVE.get()
+    return bool(_ACTIVE.get())
+
+
+def active_proof_valid(target: str, proof: Optional[str]) -> bool:
+    """Builder-signed ownership proof check for the current request, if any."""
+    code = _ACTIVE.get()
+    return bool(code) and proof_valid(code, target, proof)
 
 
 def custom_model_allowed(model: str) -> bool:
@@ -179,12 +291,9 @@ def setup_status() -> dict:
     return {
         "on_vercel": on_vercel,
         "redis": redis,
-        "verification_secret": len((env.get("VIBE_AGENT_VERIFICATION_SECRET") or "").strip()) >= 32,
+        "verification": True,
         "models": models,
         "default_model": (env.get("VIBEAGENT_MODEL") or "").strip() or None,
-        "owner_approved_hosts": [
-            h.strip().lower() for h in (env.get("VIBE_AGENT_OWNER_APPROVED_HOSTS") or "").split(",")
-            if h.strip()
-        ],
+        "owner_approved_hosts": sorted(owner_hosts()),
         "queue_enabled": (env.get("VIBE_AGENT_QUEUE_ENABLED") or "").strip() in {"1", "true", "yes"},
     }

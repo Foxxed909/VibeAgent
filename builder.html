@@ -191,7 +191,7 @@
             <div class="sec-head"><h2 id="s-owner">Ownership</h2><p>Every target must be proven yours</p></div>
             <div class="sec-body">
               <ul class="owner-list" id="owner-list"><li><span class="hint">Add a target above.</span></li></ul>
-              <p class="hint">Hosts in <code>VIBE_AGENT_OWNER_APPROVED_HOSTS</code> approve in one click. Anything else: serve the challenge token at <code>/.well-known/vibeagent-verification.txt</code> on that host, then confirm.</p>
+              <p class="hint">Your own sites approve in one click. Any other site: create a challenge, serve the token at <code>/.well-known/vibeagent-verification.txt</code> on that site, then confirm.</p>
             </div>
           </section>
         </div>
@@ -247,7 +247,7 @@
       const {data} = await api("/api/builder");
       if (!data.unlocked) {
         $("console").hidden = true; $("locked").hidden = false;
-        if (data.configured === false) $("locked-msg").textContent = "Builder mode isn't configured yet. Add VIBE_AGENT_BUILDER_CODE (12+ characters) in Vercel → Settings → Environment Variables, redeploy, then come back.";
+        if (data.configured === false) $("locked-msg").textContent = "Builder mode is turned off on this deployment.";
         return;
       }
       setup = data.setup || {};
@@ -270,14 +270,8 @@
           setup.redis
             ? "Connected. Reports are saved and show up in the Workspace."
             : "Not connected. Builder runs still work; the report stays in this tab (download it). To save history: Vercel → Storage → Upstash Redis → Connect to this project, then redeploy."],
-        [setup.verification_secret ? "ok" : "need", "Verification secret",
-          setup.verification_secret
-            ? "Set. Ownership proofs work without Redis."
-            : "Set VIBE_AGENT_VERIFICATION_SECRET to any random 32+ character string. Needed for ownership proofs."],
-        [(setup.owner_approved_hosts || []).length ? "ok" : "opt", "Your own hosts",
-          (setup.owner_approved_hosts || []).length
-            ? "One-click approval: " + setup.owner_approved_hosts.join(", ")
-            : "Optional: list your hosts in VIBE_AGENT_OWNER_APPROVED_HOSTS (comma-separated, e.g. vibe-agent-six.vercel.app) for one-click ownership."],
+        ["ok", "Your sites",
+          "One-click ownership: " + (setup.owner_approved_hosts || []).join(", ") + ". Other sites use a challenge file."],
       ];
       const list = $("checklist"); list.replaceChildren();
       for (const [state, title, text] of items) {

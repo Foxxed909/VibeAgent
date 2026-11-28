@@ -55,13 +55,22 @@ class handler(BaseHTTPRequestHandler):
         if not check_rate_limit(self, "verify", _VERIFY_RATE_LIMIT, _VERIFY_RATE_WINDOW):
             return
 
-        is_builder = builder.is_builder_request(self)
+        session = builder.session_from_headers(self.headers)
+        if session:
+            # Owner console: proofs are signed with the owner's code, so this
+            # works without Redis or a verification secret. One-click approval
+            # is still limited to the owner's own listed hosts.
+            if not target:
+                return self._json(400, {"ok": False, "error": "target required"})
+            try:
+                result = builder.verify_action(session["code"], target, action)
+            except builder.BuilderVerificationError as exc:
+                return self._json(400, {"ok": False, "error": str(exc)})
+            return self._json(200, {"ok": True, **result})
         if action == "approve":
-            # The owner's builder session stands in for the operator token;
-            # approval is still limited to VIBE_AGENT_OWNER_APPROVED_HOSTS.
-            if not is_builder and not require_operator_scan_access(self):
+            if not require_operator_scan_access(self):
                 return
-        elif not is_builder and not require_scan_access(self, data.get("access_code")):
+        elif not require_scan_access(self, data.get("access_code")):
             return
 
         if not target:

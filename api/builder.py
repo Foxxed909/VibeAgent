@@ -30,7 +30,6 @@ class handler(BaseHTTPRequestHandler):
         body = {"ok": True, "configured": builder.is_configured(), "unlocked": bool(session)}
         if session:
             body["label"] = session.get("label") or ""
-            body["expires_at"] = session.get("exp")
             body["setup"] = builder.setup_status()
         return self._json(200, body)
 
@@ -49,26 +48,22 @@ class handler(BaseHTTPRequestHandler):
         action = str(data.get("action") or "unlock").strip().lower()
 
         if action == "lock":
-            return self._json(200, {"ok": True, "unlocked": False}, cookie=builder.clear_cookie())
+            return self._json(200, {"ok": True, "unlocked": False}, cookies=builder.clear_cookies())
         if action != "unlock":
             return self._json(400, {"ok": False, "error": "unsupported action"})
 
         if not check_rate_limit(self, "builder-unlock", _UNLOCK_RATE_LIMIT, _UNLOCK_RATE_WINDOW):
             return
         if not builder.is_configured():
-            return self._json(503, {
-                "ok": False,
-                "error": "builder mode is not configured: set VIBE_AGENT_BUILDER_CODE in Vercel",
-            })
+            return self._json(503, {"ok": False, "error": "builder mode is disabled on this deployment"})
         code_value = data.get("code")
         if not isinstance(code_value, str) or not builder.check_code(code_value):
             return self._json(401, {"ok": False, "error": "invalid builder code"})
         label = data.get("label") if isinstance(data.get("label"), str) else ""
-        token = builder.issue_session(label.strip())
         return self._json(
             200,
             {"ok": True, "unlocked": True, "setup": builder.setup_status()},
-            cookie=builder.session_cookie(token),
+            cookies=builder.session_cookies(code_value, label.strip()),
         )
 
     def do_OPTIONS(self):
@@ -78,12 +73,12 @@ class handler(BaseHTTPRequestHandler):
         apply_cors(self)
         self.end_headers()
 
-    def _json(self, code, body, cookie=None):
+    def _json(self, code, body, cookies=None):
         payload = json.dumps(body).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
-        if cookie:
+        for cookie in cookies or ():
             self.send_header("Set-Cookie", cookie)
         apply_cors(self)
         self.send_header("Content-Length", str(len(payload)))

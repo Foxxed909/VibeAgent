@@ -46,15 +46,16 @@ class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not require_allowed_origin(self):
             return
-        is_builder = builder.is_builder_request(self)
-        builder_token = builder.activate() if is_builder else None
+        session = builder.session_from_headers(self.headers)
+        is_builder = session is not None
+        builder_token = builder.activate(session["code"]) if is_builder else None
         try:
-            self._post(is_builder)
+            self._post(is_builder, session)
         finally:
             if builder_token is not None:
                 builder.deactivate(builder_token)
 
-    def _post(self, is_builder: bool):
+    def _post(self, is_builder: bool, session=None):
         raw, error, code = read_json_body(self)
         if error:
             self._json(code, {"ok": False, "error": error})
@@ -176,6 +177,9 @@ class handler(BaseHTTPRequestHandler):
             unverified = [
                 target for target in targets
                 if not is_target_verified(target, ownership_proofs.get(normalize_target(target)))
+                and not (is_builder and builder.proof_valid(
+                    session["code"], target, ownership_proofs.get(normalize_target(target))
+                ))
             ]
             if unverified:
                 self._json(403, {"ok": False, "error": "Target ownership verification is required before a live scan."})
