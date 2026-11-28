@@ -1,5 +1,7 @@
 # VibeAgent
 
+Live: **https://vibe-agent-six.vercel.app**
+
 Affordable autonomous **authorized** security testing with two agent modes:
 
 - **VibeAgent** — discovery/recon mode. Maps the authorized surface, follows evidence and chooses audit tools dynamically.
