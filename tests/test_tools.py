@@ -91,7 +91,7 @@ class ToolCatalogTests(unittest.TestCase):
             return 200, "ok", {}
         with patch.object(http_tools, "_fetch", side_effect=fake_fetch):
             result = http_tools.tool_redirect("https://example.com/login")
-        self.assertIn("POSSIBLE exposure:", result)
+        self.assertIn("CRITICAL: open redirect", result)
 
 
 if __name__ == "__main__":
