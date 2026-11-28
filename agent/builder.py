@@ -295,5 +295,6 @@ def setup_status() -> dict:
         "models": models,
         "default_model": (env.get("VIBEAGENT_MODEL") or "").strip() or None,
         "owner_approved_hosts": sorted(owner_hosts()),
+        "email_signin": redis and has("RESEND_API_KEY") and has("VIBE_AGENT_EMAIL_FROM"),
         "queue_enabled": (env.get("VIBE_AGENT_QUEUE_ENABLED") or "").strip() in {"1", "true", "yes"},
     }
