@@ -72,11 +72,6 @@ def resolve_stress(
     except (TypeError, ValueError):
         return None, "capped"
     if m not in allowed:
-        # clamp to nearest allowed or drop
-        if mode == "org" and m > 20:
-            m = 50 if m >= 50 else 20
-        elif m > 20:
-            m = 20
-        elif m not in allowed:
-            m = 5
+        # Round down to the closest allowed step (minimum 5).
+        m = max((a for a in allowed if a <= m), default=min(allowed))
     return m, mode

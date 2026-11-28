@@ -2,8 +2,13 @@
 from http.server import BaseHTTPRequestHandler
 import json
 import os
+import sys
 
-from api._security import apply_cors, require_api_token
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from api._security import apply_cors, has_operator_token
 
 
 _ROUTES = [
@@ -22,10 +27,7 @@ _ROUTES = [
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        authed = bool(
-            os.environ.get("VIBE_AGENT_API_TOKEN")
-            and require_api_token(self, silent=True)
-        )
+        authed = has_operator_token(self)
 
         body_data = {
             "ok": True,

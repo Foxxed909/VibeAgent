@@ -1,7 +1,6 @@
 """Lightweight HTTP probes for Vercel (no VibeHacking checkout required)."""
 from __future__ import annotations
 
-re = __import__('re')
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urljoin, urlparse
 
@@ -10,13 +9,15 @@ from .net_safety import request_url
 from .request_context import current_cookie
 
 import re
+from contextvars import ContextVar
 
 UA = "VibeAgent/0.2 (+authorized-scan)"
 
-# Overridden by depth profile via run_builtin(timeout_s=...).  Not thread-safe
-# but safe in Vercel serverless: one request per process, no shared mutable state
-# between concurrent invocations.
-_tool_timeout_s: int = 12
+# Per-call timeout set by the depth profile via run_builtin(timeout_s=...).
+# A ContextVar keeps concurrent scans in a long-lived worker from clobbering
+# each other's budget.
+DEFAULT_TOOL_TIMEOUT_S = 12
+_tool_timeout: ContextVar[int] = ContextVar("vibeagent_tool_timeout", default=DEFAULT_TOOL_TIMEOUT_S)
 
 API_GUESS_PATHS = [
     "/api", "/api/", "/api/v1", "/api/v1/", "/api/v2",
@@ -56,6 +57,27 @@ SECRET_MARKERS = (
 )
 
 
+# Real key shapes, not substrings: "sk-" alone matches CSS like mask-image.
+SECRET_SHAPES = (
+    (re.compile(r"(?<![A-Za-z0-9_-])sk-(?:proj-|live-|ant-|or-v1-)?[A-Za-z0-9_-]{20,}"), "possible API secret key"),
+    (re.compile(r"(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![0-9A-Z])"), "AWS access key ID"),
+    (re.compile(r"AWS_SECRET_ACCESS_KEY\s*[:=]\s*[\"']?[A-Za-z0-9/+=]{30,}"), "AWS secret assignment"),
+    (re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----"), "private key block"),
+    (re.compile(r"(?i)\bapi[_-]?key[\"']?\s*[:=]\s*[\"'][A-Za-z0-9_\-]{16,}[\"']"), "hard-coded api_key value"),
+)
+
+
+def _same_as_shell(body: str, shell: str) -> bool:
+    """True when *body* is the SPA catch-all page rather than a real route."""
+    return bool(body and shell and body[:200] == shell[:200])
+
+
+def _catch_all_shell(base: str) -> str:
+    """Fetch a random path; if it returns 200, its body is the SPA shell."""
+    st, body, _ = _fetch(base + "/__vibe_baseline_control_9f3a2c1e__")
+    return body if st == 200 and body else ""
+
+
 def _extra_headers() -> Dict[str, str]:
     h: Dict[str, str] = {}
     cookie = current_cookie()
@@ -70,7 +92,7 @@ def _fetch(
     headers: Optional[Dict[str, str]] = None,
     timeout: Optional[int] = None,
 ) -> Tuple[int, str, Dict[str, str]]:
-    actual_timeout = timeout if timeout is not None else _tool_timeout_s
+    actual_timeout = timeout if timeout is not None else _tool_timeout.get()
     req_headers = {"User-Agent": UA, "Accept": "*/*"}
     req_headers.update(_extra_headers())
     if headers:
@@ -274,8 +296,8 @@ def tool_phantom(url: str) -> str:
     status, body, headers = _fetch(url)
     lines = [f"Session hygiene: {url}", f"HTTP status: {status}"]
     lines.extend(_maybe_challenge_note(url, status, body, headers))
-    raw = headers.get("set-cookie", "")
-    if raw:
+    cookies = [c.strip() for c in (headers.get("set-cookie") or "").split("\n") if c.strip()]
+    for raw in cookies:
         lower = raw.lower()
         name = raw.split("=", 1)[0].strip() or "(cookie)"
         issues = []
@@ -289,7 +311,7 @@ def tool_phantom(url: str) -> str:
             lines.append(f"OBSERVED: cookie {name} missing " + ", ".join(issues))
         else:
             lines.append(f"Cookie {name}: Secure/HttpOnly/SameSite present")
-    else:
+    if not cookies:
         lines.append("No Set-Cookie header observed on this endpoint")
 
     jwt_like = re.findall(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*", body or "")
@@ -302,9 +324,15 @@ def tool_leep(url: str) -> str:
     """Authorization boundary auditor — relies on status codes, not English body text."""
     base = url.rstrip("/")
     lines = [f"Authorization boundary audit: {base}"]
+    shell = _catch_all_shell(base)
+    if shell:
+        lines.append("SPA catch-all baseline active — ignoring shell clones")
     for path in PROTECTED_PATHS:
         st, body, headers = _fetch(base + path)
         if is_challenge_page(st, body, headers):
+            continue
+        if st == 200 and _same_as_shell(body, shell):
+            lines.append(f"{path}: SPA shell (client-side route; server auth not observable)")
             continue
         if st == 200:
             # 200 with no auth challenge — status alone is the signal
@@ -421,13 +449,7 @@ def tool_senoria(url: str) -> str:
     lines.extend(_maybe_challenge_note(url, status, body, headers))
     if is_challenge_page(status, body, headers):
         return "\n".join(lines)
-    patterns = [
-        ("sk-", "possible API key prefix"),
-        ("api_key", "api_key string"),
-        ("AWS_SECRET", "AWS secret marker"),
-        ("BEGIN PRIVATE KEY", "private key block"),
-    ]
-    found = [label for needle, label in patterns if needle in body]
+    found = [label for pattern, label in SECRET_SHAPES if pattern.search(body or "")]
     if found:
         lines.append("CRITICAL: Markers found (values redacted; review manually): " + ", ".join(found))
     else:
@@ -483,8 +505,11 @@ def tool_redirect(url: str) -> str:
 def tool_cache_audit(url: str) -> str:
     base = url.rstrip("/")
     lines = [f"Cache audit — candidate private routes: {base}"]
+    shell = _catch_all_shell(base)
     for path in ("/api/me", "/api/user", "/api/account", "/api/profile"):
-        status, _, headers = _fetch(base + path)
+        status, body, headers = _fetch(base + path)
+        if status == 200 and _same_as_shell(body, shell):
+            continue
         if status == 200:
             cc = headers.get("cache-control", "(none)")
             lines.append(f"OBSERVED: {path} HTTP 200 Cache-Control={cc}")
@@ -516,9 +541,15 @@ BUILTIN = {
 def run_builtin(name: str, args: Dict[str, Any], *, timeout_s: Optional[int] = None) -> Dict[str, Any]:
     """Run a named portable probe.  Pass timeout_s to override the depth-profile
     timeout; omit to use the module default (12 s)."""
-    global _tool_timeout_s
-    if timeout_s is not None:
-        _tool_timeout_s = int(timeout_s)
+    timeout_token = _tool_timeout.set(int(timeout_s)) if timeout_s is not None else None
+    try:
+        return _run_builtin(name, args)
+    finally:
+        if timeout_token is not None:
+            _tool_timeout.reset(timeout_token)
+
+
+def _run_builtin(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     fn = BUILTIN.get(name)
     if not fn:
         return {"stub": True, "message": f"No portable implementation for {name}"}

@@ -161,7 +161,16 @@ def request_url(
             body = response.read(max_bytes + 1)
             if len(body) > max_bytes:
                 raise NetworkSafetyError("target response exceeded the configured limit")
-            response_headers = {key.lower(): value for key, value in response.getheaders()}
+            response_headers: dict[str, str] = {}
+            for key, value in response.getheaders():
+                name = key.lower()
+                if name in response_headers:
+                    # Repeated headers are kept, not overwritten. Set-Cookie
+                    # values contain commas (Expires=), so join those by newline.
+                    sep = "\n" if name == "set-cookie" else ", "
+                    response_headers[name] += sep + value
+                else:
+                    response_headers[name] = value
             return HTTPResult(status=response.status, body=body, headers=response_headers)
         except NetworkSafetyError:
             raise

@@ -64,8 +64,8 @@ def check(key: str, limit: int, window_s: int) -> RateLimitResult:
 
     Uses the classic INCR + EXPIRE pattern.  The only race condition is a
     sub-millisecond gap between INCR and EXPIRE on the very first request of a
-    window; the worst outcome is a window that is slightly longer than intended,
-    never under-counting.
+    window. A key found without a TTL gets its expiry re-applied, so a failed
+    EXPIRE can't turn into a permanent lockout.
 
     Fails open (allowed=True) when KV is unavailable so a Redis outage or an
     unconfigured deployment does not become a self-inflicted DoS.
@@ -78,7 +78,10 @@ def check(key: str, limit: int, window_s: int) -> RateLimitResult:
             # First request in this window: set the expiry.
             _kv(5, "EXPIRE", key, window_s)
         ttl = int(_kv(5, "TTL", key) or window_s)
-        # TTL is -1 (no expiry set) only if EXPIRE lost the race; treat as full window.
+        if ttl < 0:
+            # No expiry (the first EXPIRE failed): repair it, or the key and
+            # its lockout would never go away.
+            _kv(5, "EXPIRE", key, window_s)
         reset_s = ttl if ttl > 0 else window_s
         return RateLimitResult(
             allowed=count <= limit,

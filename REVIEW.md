@@ -185,9 +185,37 @@ All element IDs, storage keys and request payloads the scripts depend on are unc
 `tests/test_frontend_contract.py` and `tests/test_landing.py` still pass. One landing
 test changed: it asserted the waitlist copy, and the waitlist is gone.
 
-## 6. Suggested next steps (not done here)
+## 6. Fix status (follow-up pass)
 
-1. Fix H1–H3 (each is a few lines) and add an "import every handler" test.
-2. Fix H4, H5 and M1 together. Use a small fixture corpus of benign pages (SPA shell, Next.js
-   page with CSS masks, docs site) as a false-positive regression suite.
-3. M2, M3, M6.
+Fixed, with regression tests in `tests/test_review_fixes.py` (14 of its 16 tests fail on the old code):
+
+| Item | Fix |
+|---|---|
+| H1 `/api` ImportError | Uses a new silent `has_operator_token`; a test imports every `api/*.py` handler |
+| H2 rate-limit bypass | Token bucket only for the *valid* operator token; anything else is keyed by IP |
+| H3 `/api/stream` unlimited | Shared `"scan"` bucket on live, non-builder runs |
+| H4 `senoria` false critical | Matches real key shapes (`sk-…{20,}`, `AKIA…`, PEM headers, quoted `api_key=` values) |
+| H5 SPA = broken access control | `leep` and `cache_audit` compare each 200 against a random-path control body |
+| M1 "CRITICAL" anywhere | Harvest and severity anchored to the `CRITICAL:` line prefix |
+| M2 permanent rate-limit keys | `EXPIRE` re-applied when `TTL` is -1 |
+| M3 one `Set-Cookie` audited | Repeated headers are kept; `phantom` audits every cookie |
+| M6 N+1 workspace load | One `MGET` |
+| CORS wildcard dead branch | Patterns now match `ACAO='*'` as `corscan` emits it |
+| Native worker always "completed" | Worker polling stops on failed/partial threads instead of waiting for timeout; report status mirrors the worker |
+| Global `_tool_timeout_s` | `ContextVar`, reset after each call |
+| `resolve_stress` dead branch | Rounds down to the nearest allowed step |
+| Duplicate `import re`, handler import order | Cleaned up |
+
+Also found and fixed in this pass:
+
+- **Builder kill switch ignored.** `VIBE_AGENT_BUILDER_DISABLED=1` had no effect when
+  `VIBE_AGENT_BUILDER_CODE_SHA256` or `VIBE_AGENT_BUILDER_CODE` was set, because those were
+  checked first. The kill switch now wins.
+- **Phone nav silently clipped.** At 390px the app header cut off "Keys"/"Self-host" with no
+  hint that the nav scrolls. The wordmark collapses to the flag below 480px and the nav edge fades.
+- **Misaligned form fields.** `.field` grids stretched rows to the tallest neighbour, so inputs in
+  two-column rows sat at different heights. `align-content: start`.
+- **Workspace "0 critical or high" in red.** Now red only when the count is above zero.
+
+Still open: M7 (confirmation phrase is UI-only) is a product decision, and the
+false-positive fixture corpus suggested earlier would still be worth building.

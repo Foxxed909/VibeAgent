@@ -14,7 +14,7 @@
     .page-head h1 { font-size: 1.75rem; font-weight: 700; font-stretch: 110%; letter-spacing: -.02em; line-height: 1.15; }
     .tally { margin-top: 6px; color: var(--ink-2); font-size: .95rem; }
     .tally b { color: var(--ink); font-variant-numeric: tabular-nums; }
-    .tally .hot { color: var(--sev-crit); }
+    .tally .hot.on { color: var(--sev-crit); }
     .head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     #store-label { font-family: var(--mono); font-size: .76rem; color: var(--ink-3); }
 
@@ -232,7 +232,9 @@
     const modes = new Set(jobs.map(j => j.agent_name || j.agent_mode).filter(Boolean));
     document.getElementById('stat-runs').textContent = jobs.length;
     document.getElementById('stat-findings').textContent = findings.length;
-    document.getElementById('stat-high').textContent = high;
+    const highEl = document.getElementById('stat-high');
+    highEl.textContent = high;
+    highEl.classList.toggle('on', high > 0);
     document.getElementById('stat-agents').textContent = modes.size;
     document.getElementById('count-runs').textContent = jobs.length;
     document.getElementById('count-findings').textContent = findings.length;

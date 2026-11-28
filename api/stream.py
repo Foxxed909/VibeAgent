@@ -25,6 +25,7 @@ from agent.job_store import _kv_enabled as durable_store_available
 from agent.target_verification import is_target_verified, is_operator_approved_proof
 from api._security import (
     apply_cors,
+    check_rate_limit,
     parse_provider_keys,
     read_json_body,
     require_allowed_origin,
@@ -33,6 +34,9 @@ from api._security import (
     customer_keys_required,
     personal_key_error,
 )
+
+_SCAN_RATE_LIMIT = int(os.environ.get("VIBE_AGENT_SCAN_RATE_LIMIT") or "5")
+_SCAN_RATE_WINDOW = int(os.environ.get("VIBE_AGENT_SCAN_RATE_WINDOW") or "3600")
 
 
 class handler(BaseHTTPRequestHandler):
@@ -184,6 +188,10 @@ class handler(BaseHTTPRequestHandler):
             if unverified:
                 self._json(403, {"ok": False, "error": "Target ownership verification is required before a live scan."})
                 return
+        # Same per-client cap as /api/scan and /api/queue. The builder console
+        # is exempt; dry runs are cheap validation and are not counted.
+        if not dry and not is_builder and not check_rate_limit(self, "scan", _SCAN_RATE_LIMIT, _SCAN_RATE_WINDOW):
+            return
         agent_mode = data.get("agent_mode") or "vibe"
         execution_backend = data.get("execution_backend") or "portable"
 

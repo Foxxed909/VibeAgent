@@ -58,7 +58,9 @@ VIBEHACKING_ROOT = os.environ.get("VIBEHACKING_ROOT", "")
 EventCb = Optional[Callable[[Dict[str, Any]], None]]
 
 # Lines matching any of these prefixes are harvested as findings from tool stdout.
-_HARVEST_PREFIXES = ("MISSING:", "CRITICAL:", "CRITICAL", "OBSERVED:", "POSSIBLE exposure")
+# Structured prefixes the tools emit at the start of a line. Anchored, so prose
+# such as "No CRITICAL issues found" never becomes a finding.
+_HARVEST_PREFIXES = ("MISSING:", "CRITICAL:", "OBSERVED:", "POSSIBLE exposure")
 
 
 class JobCancelled(Exception):
@@ -841,14 +843,20 @@ def _run_native_worker_job(
 
     verdict = str(state.get("verdict") or "Native worker assessment completed.")
     report["report_text"] = verdict + "\n\n" + _local_findings_fallback(report)
-    report["status"] = "completed"
+    worker_status = str(state.get("status") or "").lower()
+    if worker_status == "completed":
+        report["status"] = "completed"
+    elif worker_status == "partial":
+        report["status"] = "partial"
+    else:
+        report["status"] = "failed"
     report["summary"] = {
         "total_findings": len(report["findings"]),
         "severity": severity_counts(report),
         "errors": len(report.get("errors") or []),
     }
     emit("agent_message", text=report["report_text"][:8000])
-    emit("done", status="completed", findings=len(report["findings"]), summary=report["summary"])
+    emit("done", status=report["status"], findings=len(report["findings"]), summary=report["summary"])
     return report
 
 
@@ -969,7 +977,7 @@ def _harvest_findings(
         line = raw.strip()
         if not line:
             continue
-        if any(line.startswith(prefix) or prefix in line for prefix in _HARVEST_PREFIXES):
+        if line.startswith(_HARVEST_PREFIXES):
             finding = finding_from_line(name, line, url=url)
             _emit_structured_finding(report, emit, finding)
 
