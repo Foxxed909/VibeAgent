@@ -8,14 +8,14 @@ from agent.reporting import json_bytes, normalized_report, sarif_dict
 
 
 class StructuredFindingTests(unittest.TestCase):
-    def test_missing_csp_is_structured_medium_finding(self):
+    def test_missing_csp_is_structured_high_finding(self):
         finding = finding_from_line(
             "vibe_headers",
             "MISSING: content-security-policy  [CRITICAL]",
             url="https://example.com/",
         )
         self.assertTrue(finding["id"].startswith("VA-"))
-        self.assertEqual("medium", finding["severity"])
+        self.assertEqual("high", finding["severity"])
         self.assertEqual("observed", finding["validation_status"])
         self.assertEqual("CWE-693", finding["cwe"])
         self.assertEqual("https://example.com/", finding["location"])
