@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Builder — VibeAgent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/theme.css" />
+  <style>
+    .page { max-width: 1240px; margin: 0 auto; padding: 32px 20px 80px; }
+    .page-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    .page-head h1 { font-size: 1.75rem; font-weight: 700; font-stretch: 110%; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
+    .page-head p { color: var(--ink-2); margin-top: 4px; }
+    .pill { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--flag); color: var(--on-flag); }
+    .grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 24px; align-items: start; }
+    .col { display: grid; gap: 16px; min-width: 0; }
+    .sec { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+    .sec-head { display: flex; gap: 12px; align-items: baseline; padding: 18px 22px 0; }
+    .sec-head h2 { font-size: 1.05rem; font-weight: 700; }
+    .sec-head p { font-size: .84rem; color: var(--ink-3); margin-left: auto; text-align: right; }
+    .sec-body { padding: 16px 22px 22px; display: grid; gap: 16px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+    .checklist li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; font-size: .88rem; align-items: start; }
+    .checklist .ico { width: 16px; height: 16px; margin-top: 2px; }
+    .checklist .ok .ico { color: var(--ok); }
+    .checklist .need .ico { color: var(--flag); }
+    .checklist .opt .ico { color: var(--ink-3); }
+    .checklist b { display: block; }
+    .checklist span { color: var(--ink-2); }
+    .checklist code { font-size: .78rem; }
+    .owner-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    .owner-list li { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
+    .owner-list .host { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; }
+    .owner-list .st { font-size: .76rem; font-weight: 600; }
+    .owner-list .st.ok { color: var(--ok); } .owner-list .st.todo { color: var(--flag); }
+    .owner-actions { display: flex; gap: 6px; flex-wrap: wrap; grid-column: 1 / -1; }
+    .challenge { grid-column: 1 / -1; font-size: .8rem; color: var(--ink-2); }
+    .challenge code { display: block; margin-top: 4px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); word-break: break-all; user-select: all; }
+    .log { background: var(--shell); color: var(--on-shell); border-radius: var(--radius-lg); font-family: var(--mono); font-size: .78rem; line-height: 1.5; padding: 14px 16px; height: 460px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .log .sys { color: var(--on-shell-2); }
+    .log .tool { color: #8fd3ff; }
+    .log .find { color: #ff9ac0; font-weight: 600; }
+    .log .err { color: #ff8a80; }
+    .log .agent { color: var(--on-shell); }
+    .sticky { position: sticky; top: 76px; display: grid; gap: 12px; }
+    .results { display: grid; gap: 8px; }
+    .finding { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 4px; font-size: .86rem; }
+    .finding .t { font-weight: 600; }
+    .unlock { max-width: 520px; margin: 48px auto; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    [hidden] { display: none !important; }
+    @media (max-width: 980px) { .grid { grid-template-columns: minmax(0, 1fr); } .sticky { position: static; } }
+    @media (max-width: 620px) {
+      .page { padding: 20px 16px 64px; }
+      .row2, .row3 { grid-template-columns: 1fr; }
+      .sec-head { padding: 16px 16px 0; flex-wrap: wrap; }
+      .sec-head p { margin-left: 0; text-align: left; width: 100%; }
+      .sec-body { padding: 14px 16px 18px; }
+      .log { height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell">
+    <div class="shell-inner">
+      <a href="/" class="brand"><svg class="brand-mark" aria-hidden="true"><use href="/assets/icons.svg#i-mark"/></svg>VibeAgent</a>
+      <nav class="shell-nav" aria-label="Primary">
+        <a href="/builder" aria-current="page">Builder</a>
+        <a href="/app">Workspace</a>
+        <a href="/scan">Public scan</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- Locked state -->
+    <section class="sec unlock" id="locked" hidden>
+      <div class="sec-head"><h2>Builder is locked</h2></div>
+      <div class="sec-body">
+        <p class="hint" id="locked-msg">Paste your builder code, or the full <code>code:…%Foxxed909%Unlocked%…</code> link.</p>
+        <div class="field">
+          <label class="label" for="unlock-code">Builder code</label>
+          <input class="input mono" id="unlock-code" type="password" autocomplete="off" spellcheck="false" />
+        </div>
+        <p class="msg-error" id="unlock-error" role="alert" hidden></p>
+        <button class="btn btn-primary" id="unlock-btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>Unlock</button>
+      </div>
+    </section>
+
+    <!-- Unlocked console -->
+    <div id="console" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Builder <span class="pill">Unlocked</span></h1>
+          <p id="welcome">Owner console. Deployment keys, larger budgets, any model. Scope and ownership checks still apply.</p>
+        </div>
+        <div class="actions">
+          <button class="btn btn-sm" id="refresh-setup" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-refresh"/></svg>Re-check setup</button>
+          <button class="btn btn-sm" id="lock-btn" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>Lock</button>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="col">
+          <section class="sec" aria-labelledby="s-setup">
+            <div class="sec-head"><h2 id="s-setup">Setup</h2><p>What this deployment has, read from Vercel env</p></div>
+            <div class="sec-body"><ul class="checklist" id="checklist"></ul></div>
+          </section>
+
+          <section class="sec" aria-labelledby="s-run">
+            <div class="sec-head"><h2 id="s-run">Run</h2><p>Streams live; nothing is queued</p></div>
+            <div class="sec-body">
+              <div class="field">
+                <label class="label" for="targets">Targets <span class="opt">· one exact HTTPS host or URL per line</span></label>
+                <textarea class="textarea mono" id="targets" spellcheck="false" placeholder="https://my-app.vercel.app"></textarea>
+              </div>
+              <div class="row3">
+                <div class="field">
+                  <label class="label" for="agent">Agent</label>
+                  <select class="select" id="agent">
+                    <option value="vibe">VibeAgent · discovery</option>
+                    <option value="break">BreakAgent · validation</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="label" for="depth">Depth</label>
+                  <select class="select" id="depth">
+                    <option value="quick">Quick · 4 rounds</option>
+                    <option value="standard">Standard · 12 rounds</option>
+                    <option value="deep" selected>Deep · 15 rounds</option>
+                    <option value="max">Max · 24 rounds (builder)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label class="label" for="tier">Tier</label>
+                  <select class="select" id="tier">
+                    <option value="hobby">Hobby · exact hosts</option>
+                    <option value="enterprise" selected>Enterprise</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <label class="label" for="model">Model</label>
+                  <select class="select" id="model">
+                    <option value="">Deployment default</option>
+                    <option value="nvidia/nemotron-3-ultra-550b-a55b:free">Nemotron 3 Ultra · OpenRouter free</option>
+                    <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra · NVIDIA direct</option>
+                    <option value="openai/gpt-6-luna">GPT-6 Luna · Vercel AI Gateway</option>
+                    <option value="google/gemini-3.1-pro-preview">Gemini 3.1 Pro · Vercel AI Gateway</option>
+                    <option value="gpt-6-luna">GPT-6 Luna · OpenAI direct</option>
+                    <option value="__custom">Custom model ID…</option>
+                  </select>
+                </div>
+                <div class="field" id="custom-wrap" hidden>
+                  <label class="label" for="custom-model">Custom model ID</label>
+                  <input class="input mono" id="custom-model" spellcheck="false" placeholder="anthropic/claude-sonnet-5-5" />
+                  <p class="hint">Contains <code>/</code> → Vercel AI Gateway. No <code>/</code> → OpenAI.</p>
+                </div>
+                <div class="field">
+                  <label class="label" for="stress">Stress test</label>
+                  <select class="select" id="stress">
+                    <option value="">Off</option>
+                    <option value="5">×5</option>
+                    <option value="10">×10</option>
+                    <option value="20">×20</option>
+                    <option value="50">×50 (org-managed)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row2">
+                <div class="field">
+                  <label class="label" for="app_name">Label <span class="opt">· optional</span></label>
+                  <input class="input" id="app_name" placeholder="My app" />
+                </div>
+                <div class="field">
+                  <label class="label" for="cookie">Session cookie <span class="opt">· optional</span></label>
+                  <input class="input mono" id="cookie" autocomplete="off" spellcheck="false" placeholder="session=…" />
+                </div>
+              </div>
+              <label class="check"><input type="checkbox" id="dry_run" /><span>Dry run: check scope and settings without sending requests or calling the model</span></label>
+            </div>
+          </section>
+
+          <section class="sec" aria-labelledby="s-owner">
+            <div class="sec-head"><h2 id="s-owner">Ownership</h2><p>Every target must be proven yours</p></div>
+            <div class="sec-body">
+              <ul class="owner-list" id="owner-list"><li><span class="hint">Add a target above.</span></li></ul>
+              <p class="hint">Hosts in <code>VIBE_AGENT_OWNER_APPROVED_HOSTS</code> approve in one click. Anything else: serve the challenge token at <code>/.well-known/vibeagent-verification.txt</code> on that host, then confirm.</p>
+            </div>
+          </section>
+        </div>
+
+        <aside class="sticky">
+          <p class="msg-error" id="error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-lg btn-block" id="launch" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Launch</button>
+          <div class="log" id="log" aria-live="polite"><span class="sys">Ready.</span></div>
+          <div class="results" id="results" hidden>
+            <div class="actions">
+              <button class="btn btn-sm" id="download" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>Download JSON</button>
+              <a class="btn btn-sm" id="open-thread" href="#" hidden><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-ext"/></svg>Open saved report</a>
+            </div>
+            <div id="findings"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const PROOFS_KEY = "vibeagent_ownership_proofs";
+    let setup = null;
+    let lastReport = null;
+    let running = false;
+    const challenges = {};
+
+    function loadProofs() { try { return JSON.parse(sessionStorage.getItem(PROOFS_KEY) || "{}"); } catch { return {}; } }
+    function saveProofs(p) { try { sessionStorage.setItem(PROOFS_KEY, JSON.stringify(p)); } catch {} }
+    let proofs = loadProofs();
+    const verifiedNoProof = new Set();
+
+    function hostOf(t) {
+      try { return new URL(t.includes("://") ? t : "https://" + t).hostname.toLowerCase(); } catch { return ""; }
+    }
+    function targets() { return $("targets").value.split("\n").map(s => s.trim()).filter(Boolean); }
+    function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+    function icon(name, cls) {
+      const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      s.setAttribute("class", cls || "icon"); s.setAttribute("aria-hidden", "true");
+      const u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      u.setAttribute("href", "/assets/icons.svg#" + name); s.appendChild(u); return s;
+    }
+
+    async function api(path, body) {
+      const res = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+      const data = await res.json().catch(() => ({}));
+      return {res, data};
+    }
+
+    async function refresh() {
+      const {data} = await api("/api/builder");
+      if (!data.unlocked) {
+        $("console").hidden = true; $("locked").hidden = false;
+        if (data.configured === false) $("locked-msg").textContent = "Builder mode isn't configured yet. Add VIBE_AGENT_BUILDER_CODE (12+ characters) in Vercel → Settings → Environment Variables, redeploy, then come back.";
+        return;
+      }
+      setup = data.setup || {};
+      $("locked").hidden = true; $("console").hidden = false;
+      if (data.label) $("welcome").textContent = "Welcome back, " + data.label + ". Deployment keys, larger budgets, any model. Scope and ownership checks still apply.";
+      renderChecklist();
+      chooseDefaultModel();
+      renderOwners();
+    }
+
+    function renderChecklist() {
+      const m = setup.models || {};
+      const anyModel = m.openrouter || m.nvidia || m.openai || m.gateway;
+      const items = [
+        [anyModel ? "ok" : "need", "Model access",
+          anyModel
+            ? "Available: " + [m.gateway && "Vercel AI Gateway (no key)", m.openrouter && "OpenRouter", m.nvidia && "NVIDIA", m.openai && "OpenAI"].filter(Boolean).join(", ") + "."
+            : "Add one key in Vercel env, e.g. OPENROUTER_API_KEY (free at openrouter.ai) for the free Nemotron model."],
+        [setup.redis ? "ok" : "opt", "Redis (report history)",
+          setup.redis
+            ? "Connected. Reports are saved and show up in the Workspace."
+            : "Not connected. Builder runs still work; the report stays in this tab (download it). To save history: Vercel → Storage → Upstash Redis → Connect to this project, then redeploy."],
+        [setup.verification_secret ? "ok" : "need", "Verification secret",
+          setup.verification_secret
+            ? "Set. Ownership proofs work without Redis."
+            : "Set VIBE_AGENT_VERIFICATION_SECRET to any random 32+ character string. Needed for ownership proofs."],
+        [(setup.owner_approved_hosts || []).length ? "ok" : "opt", "Your own hosts",
+          (setup.owner_approved_hosts || []).length
+            ? "One-click approval: " + setup.owner_approved_hosts.join(", ")
+            : "Optional: list your hosts in VIBE_AGENT_OWNER_APPROVED_HOSTS (comma-separated, e.g. vibe-agent-six.vercel.app) for one-click ownership."],
+      ];
+      const list = $("checklist"); list.replaceChildren();
+      for (const [state, title, text] of items) {
+        const li = el("li", state);
+        li.appendChild(icon(state === "ok" ? "i-check" : state === "need" ? "i-warn" : "i-info", "icon ico"));
+        const d = el("div"); d.appendChild(el("b", "", title)); d.appendChild(el("span", "", text));
+        li.appendChild(d); list.appendChild(li);
+      }
+    }
+
+    function chooseDefaultModel() {
+      const m = (setup && setup.models) || {};
+      const sel = $("model");
+      if (sel.dataset.touched) return;
+      if (setup.default_model) sel.value = "";
+      else if (m.openrouter) sel.value = "nvidia/nemotron-3-ultra-550b-a55b:free";
+      else if (m.nvidia) sel.value = "nvidia/nemotron-3-ultra-550b-a55b";
+      else if (m.gateway) sel.value = "openai/gpt-6-luna";
+      else if (m.openai) sel.value = "gpt-6-luna";
+    }
+
+    function isVerified(t) { return Boolean(proofs[t] || verifiedNoProof.has(t)); }
+
+    function renderOwners() {
+      const list = $("owner-list"); list.replaceChildren();
+      const ts = targets();
+      if (!ts.length) { list.appendChild(el("li")).appendChild(el("span", "hint", "Add a target above.")); return; }
+      const approved = new Set((setup && setup.owner_approved_hosts) || []);
+      for (const t of ts) {
+        const li = el("li");
+        li.appendChild(el("span", "host", t));
+        const ok = isVerified(t);
+        li.appendChild(el("span", "st " + (ok ? "ok" : "todo"), ok ? "Verified" : "Not verified"));
+        if (!ok) {
+          const actions = el("div", "owner-actions");
+          if (approved.has(hostOf(t))) {
+            const b = el("button", "btn btn-sm btn-primary", "Approve (my host)"); b.type = "button";
+            b.onclick = () => verify(t, "approve"); actions.appendChild(b);
+          }
+          const c = el("button", "btn btn-sm", "Create challenge"); c.type = "button"; c.onclick = () => verify(t, "challenge");
+          const f = el("button", "btn btn-sm", "Confirm"); f.type = "button"; f.onclick = () => verify(t, "confirm");
+          actions.append(c, f); li.appendChild(actions);
+          if (challenges[t]) {
+            const ch = el("div", "challenge", "Serve this exact text at " + challenges[t].url + ":");
+            ch.appendChild(el("code", "", challenges[t].token)); li.appendChild(ch);
+          }
+        }
+        list.appendChild(li);
+      }
+    }
+
+    async function verify(t, action) {
+      showError("");
+      const {res, data} = await api("/api/verify_target", {target: t, action});
+      if (!res.ok || !data.ok) return showError(data.error || "Verification failed.");
+      if (action === "challenge") challenges[t] = {token: data.token, url: data.verification_url};
+      else {
+        if (data.proof) { proofs[t] = data.proof; saveProofs(proofs); } else verifiedNoProof.add(t);
+        delete challenges[t];
+      }
+      renderOwners();
+    }
+
+    function showError(msg) { const e = $("error"); e.textContent = msg; e.hidden = !msg; }
+
+    const log = $("log");
+    function line(cls, text) {
+      const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+      const s = el("span", cls, text + "\n"); log.appendChild(s);
+      if (atBottom) log.scrollTop = log.scrollHeight;
+    }
+    function trim(s, n) { s = String(s || ""); return s.length > n ? s.slice(0, n) + "…" : s; }
+
+    function onEvent(ev) {
+      const t = ev.type;
+      if (t === "auth_ok") line("sys", "Authorized · " + (ev.agent_name || "") + " · " + (ev.depth || "") + " · " + (ev.targets || []).join(", "));
+      else if (t === "model_info") line("sys", "Model: " + (ev.provider ? ev.provider + " · " : "") + (ev.model || ""));
+      else if (t === "phase") line("sys", "— " + ev.name + " —");
+      else if (t === "round") line("sys", "Round " + ev.index + "/" + ev.max);
+      else if (t === "agent_message") line("agent", ev.text || "");
+      else if (t === "notice") line("sys", ev.text || "");
+      else if (t === "tool_start") line("tool", "→ " + ev.tool + " " + trim(JSON.stringify(ev.args || {}), 200));
+      else if (t === "tool_result") line("tool", "← " + ev.tool + (ev.ok ? " ok" : " fail") + (ev.preview ? " · " + trim(ev.preview, 240) : ""));
+      else if (t === "finding") line("find", "■ " + (ev.severity || "").toUpperCase() + " " + (ev.title || ev.text || ""));
+      else if (t === "error") line("err", "! " + (ev.text || ""));
+      else if (t === "model_retry") line("sys", "Model retry…");
+      else if (t === "done") line("sys", "Status: " + (ev.status || "done"));
+      else if (t === "final") finish(ev);
+    }
+
+    function finish(ev) {
+      if (!ev.ok || !ev.report) { line("err", "Failed: " + (ev.error || "unknown error")); showError(ev.error || "Scan failed."); return; }
+      lastReport = ev.report;
+      $("results").hidden = false;
+      const link = $("open-thread");
+      if (ev.report.stored !== false && ev.report.job_id) {
+        try { sessionStorage.setItem("vibeagent_last_report", JSON.stringify(ev.report)); } catch {}
+        link.href = "/thread?job=" + encodeURIComponent(ev.report.job_id); link.hidden = false;
+      } else {
+        link.hidden = true;
+        line("sys", "Not saved on the server (no Redis). Download the JSON to keep it.");
+      }
+      const box = $("findings"); box.replaceChildren();
+      const fs = ev.report.findings || [];
+      box.appendChild(el("p", "hint", fs.length + " finding(s) · status " + (ev.report.status || "completed")));
+      for (const f of fs) {
+        const d = el("div", "finding");
+        const top = el("div"); const sev = (f.severity || "info").toLowerCase();
+        top.appendChild(el("span", "sev sev-" + sev, sev)); top.append(" ");
+        top.appendChild(el("span", "t", f.title || f.id || "Finding"));
+        d.appendChild(top);
+        if (f.location) d.appendChild(el("span", "hint mono", f.location));
+        if (f.evidence) d.appendChild(el("span", "hint", trim(f.evidence, 300)));
+        box.appendChild(d);
+      }
+      if (ev.report.report_text) line("agent", "\n" + ev.report.report_text);
+    }
+
+    async function launch() {
+      if (running) return;
+      showError("");
+      const ts = targets();
+      if (!ts.length) return showError("Add at least one target.");
+      const dry = $("dry_run").checked;
+      const unverified = ts.filter(t => !isVerified(t));
+      if (!dry && unverified.length) return showError("Verify ownership first: " + unverified.join(", "));
+      let model = $("model").value;
+      if (model === "__custom") {
+        model = $("custom-model").value.trim();
+        if (!model) return showError("Enter a custom model ID.");
+      }
+      const stress = $("stress").value;
+      const payload = {
+        targets: ts,
+        tier: $("tier").value,
+        agent_mode: $("agent").value,
+        depth: $("depth").value,
+        app_name: $("app_name").value.trim() || undefined,
+        company_name: $("app_name").value.trim() || undefined,
+        cookie: $("cookie").value.trim() || undefined,
+        dry_run: dry,
+        execution_backend: "portable",
+        ownership_proofs: Object.fromEntries(ts.filter(t => proofs[t]).map(t => [t, proofs[t]])),
+      };
+      if (model) payload.model = model;
+      if (stress) { payload.stress_multiplier = Number(stress); payload.stress_mode = stress === "50" ? "org" : "capped"; }
+
+      running = true; $("launch").disabled = true; $("results").hidden = true;
+      log.replaceChildren(); line("sys", (dry ? "Dry run" : "Launching") + " · " + ts.join(", "));
+      let gotFinal = false;
+      try {
+        const res = await fetch("/api/stream", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+        const type = res.headers.get("Content-Type") || "";
+        if (!type.includes("text/event-stream")) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || ("HTTP " + res.status));
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const {value, done} = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, {stream: true});
+          let i;
+          while ((i = buf.indexOf("\n\n")) >= 0) {
+            const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+            const data = chunk.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).trim()).join("");
+            if (!data) continue;
+            try { const ev = JSON.parse(data); if (ev.type === "final") gotFinal = true; onEvent(ev); } catch {}
+          }
+        }
+        if (!gotFinal) line("err", "Stream ended before the report arrived (the server may have hit its time limit). Try Standard depth.");
+      } catch (e) {
+        line("err", "Failed: " + e.message); showError(e.message);
+      } finally {
+        running = false; $("launch").disabled = false;
+      }
+    }
+
+    $("targets").addEventListener("input", renderOwners);
+    $("model").addEventListener("change", () => { $("model").dataset.touched = "1"; $("custom-wrap").hidden = $("model").value !== "__custom"; });
+    $("launch").addEventListener("click", launch);
+    $("refresh-setup").addEventListener("click", refresh);
+    $("download").addEventListener("click", () => {
+      if (!lastReport) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(lastReport, null, 2)], {type: "application/json"}));
+      const a = document.createElement("a"); a.href = url; a.download = "vibeagent-" + (lastReport.job_id || "report") + ".json"; a.click();
+      URL.revokeObjectURL(url);
+    });
+    $("lock-btn").addEventListener("click", async () => { await api("/api/builder", {action: "lock"}); refresh(); });
+    $("unlock-btn").addEventListener("click", async () => {
+      const e = $("unlock-error"); e.hidden = true;
+      const {res, data} = await api("/api/builder", {action: "unlock", code: $("unlock-code").value});
+      $("unlock-code").value = "";
+      if (res.ok && data.unlocked) return refresh();
+      e.textContent = data.error || "Code not accepted."; e.hidden = false;
+    });
+    $("unlock-code").addEventListener("keydown", (ev) => { if (ev.key === "Enter") $("unlock-btn").click(); });
+    refresh();
+  </script>
+</body>
+</html>

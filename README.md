@@ -11,6 +11,32 @@ Both modes share the same model layer, scope enforcement, SSE live thread, job p
 
 The quality loop is bounded and evidence-led: deterministic baseline, model-guided investigation, exact-duplicate suppression, reproducibility review of material findings, optional independent review, then final synthesis. Tool, round, retry and retest budgets are fixed by the selected depth profile. Repeating heuristic evidence alone cannot confirm exploitability. Interrupted model investigations return partial or failed statuses rather than unconditional completion.
 
+## Builder mode (owner console)
+
+A private console for the deployment owner at `/builder`. Unlock it by visiting:
+
+```
+https://vibe-agent-six.vercel.app/code:<your code>%Foxxed909%Unlocked%<your name>
+```
+
+The code is checked on the server and swapped for a 7-day HttpOnly session cookie. The code is removed from the address bar right away. Changing the code logs out every builder session. You can also paste the code on `/builder`.
+
+**What it unlocks:** no invite code and no keys in the browser (it uses the deployment's own keys, or Vercel AI Gateway with no key at all), a `max` depth (24 rounds / 120 tool calls), enterprise tier, stress up to ×50, any model ID, one-click ownership for your own hosts, and live runs even without Redis (the report stays in the tab).
+
+**What it keeps:** exact-target scope, ownership proof for every target, and the network-safety guards.
+
+**Minimum Vercel env for builder:**
+
+| Variable | Why |
+| --- | --- |
+| `VIBE_AGENT_BUILDER_CODE` | Your unlock code, 12+ characters |
+| `VIBE_AGENT_VERIFICATION_SECRET` | Any random 32+ character string; signs ownership proofs |
+| `VIBE_AGENT_OWNER_APPROVED_HOSTS` | Your hosts, comma-separated, for one-click approval |
+| *(optional)* `OPENROUTER_API_KEY` | Free Nemotron model. Without it, pick an AI Gateway model |
+| *(optional)* Upstash Redis | Vercel → Storage → Upstash Redis → Connect. Saves report history |
+
+The console's **Setup** panel shows which of these are set; it never shows their values.
+
 ## Settings → Keys (bring your own provider)
 
 Each user can open **`/settings` → Keys** from the landing page, security

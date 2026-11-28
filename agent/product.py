@@ -7,6 +7,25 @@ from .scope import is_valid_trial_code
 
 HOBBY_DEPTHS = {"quick", "standard"}
 ALL_DEPTHS = {"quick", "standard", "deep"}
+BUILDER_DEPTHS = {"quick", "standard", "deep", "max"}
+
+
+def resolve_builder_depth(depth: Optional[str]) -> str:
+    d = depth.strip().lower() if isinstance(depth, str) else "deep"
+    return d if d in BUILDER_DEPTHS else "deep"
+
+
+def resolve_builder_stress(multiplier, stress_mode: Optional[str]) -> Tuple[Optional[int], str]:
+    """Builder may pick any supported multiplier, including org-managed x50."""
+    try:
+        m = int(multiplier) if multiplier else 0
+    except (TypeError, ValueError):
+        return None, "capped"
+    if m <= 0:
+        return None, "capped"
+    m = min((5, 10, 20, 50), key=lambda allowed: abs(allowed - m))
+    mode = "org" if m == 50 or (isinstance(stress_mode, str) and stress_mode.strip().lower() == "org") else "capped"
+    return m, mode
 
 
 def resolve_depth(tier: str, depth: Optional[str], access_code: Optional[str]) -> str:

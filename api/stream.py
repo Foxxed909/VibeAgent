@@ -19,7 +19,9 @@ from agent.models import OpenRouterError, validate_requested_model
 from agent.orchestrator import run_job
 from agent.job_store import save_job, ensure_durable_store
 from agent.web_scan_policy import check_browser_only_request
-from agent.product import resolve_depth, resolve_stress
+from agent.product import resolve_depth, resolve_stress, resolve_builder_depth, resolve_builder_stress
+from agent import builder
+from agent.job_store import _kv_enabled as durable_store_available
 from agent.target_verification import is_target_verified, is_operator_approved_proof
 from api._security import (
     apply_cors,
@@ -44,6 +46,15 @@ class handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not require_allowed_origin(self):
             return
+        is_builder = builder.is_builder_request(self)
+        builder_token = builder.activate() if is_builder else None
+        try:
+            self._post(is_builder)
+        finally:
+            if builder_token is not None:
+                builder.deactivate(builder_token)
+
+    def _post(self, is_builder: bool):
         raw, error, code = read_json_body(self)
         if error:
             self._json(code, {"ok": False, "error": error})
@@ -100,11 +111,23 @@ class handler(BaseHTTPRequestHandler):
             access_code=data.get("access_code") or None,
         )
 
-        depth = resolve_depth(auth.tier, data.get("depth"), auth.access_code)
-        stress_m, stress_mode = resolve_stress(
-            auth.tier, auth.access_code, data.get("stress_multiplier"), data.get("stress_mode")
-        )
-        if any(is_operator_approved_proof(t, ownership_proofs.get(normalize_target(t))) for t in targets):
+        if is_builder:
+            # Owner console: no invite code; tier labels are filled in for them.
+            auth.access_code = None
+            if auth.tier == "enterprise" and not auth.company_name:
+                auth.company_name = "Builder"
+            if not auth.app_name:
+                auth.app_name = "Builder run"
+            depth = resolve_builder_depth(data.get("depth"))
+            stress_m, stress_mode = resolve_builder_stress(
+                data.get("stress_multiplier"), data.get("stress_mode")
+            )
+        else:
+            depth = resolve_depth(auth.tier, data.get("depth"), auth.access_code)
+            stress_m, stress_mode = resolve_stress(
+                auth.tier, auth.access_code, data.get("stress_multiplier"), data.get("stress_mode")
+            )
+        if not is_builder and any(is_operator_approved_proof(t, ownership_proofs.get(normalize_target(t))) for t in targets):
             if depth != "quick" or stress_m:
                 self._json(400, {"ok": False, "error": "operator-approved assessment requires Quick depth with stress disabled"})
                 return
@@ -115,14 +138,24 @@ class handler(BaseHTTPRequestHandler):
             self._json(400, {"ok": False, "error": str(exc)})
             return
         dry = bool(data.get("dry_run"))
-        browser_only = data.get("browser_only") is True
-        if browser_only or customer_keys_required():
+        browser_only = data.get("browser_only") is True and not is_builder
+        persist = True
+        if is_builder:
+            # Deployment keys are used. On Vercel, AI Gateway can authenticate
+            # with the per-request OIDC token, so no key is needed at all.
+            oidc = (self.headers.get("x-vercel-oidc-token") or "").strip()
+            if oidc and not provider_keys.get("gateway"):
+                provider_keys["gateway"] = oidc
+            persist = not dry and durable_store_available()
+        elif browser_only or customer_keys_required():
             key_problem = personal_key_error(model or (os.environ.get("VIBEAGENT_MODEL") or ""), provider_keys)
             if key_problem:
                 return self._json(400, {"ok": False, "error": key_problem})
         if "browser_only" in data and not isinstance(data["browser_only"], bool):
             return self._json(400, {"ok": False, "error": "browser_only must be a boolean"})
-        if browser_only:
+        if is_builder:
+            pass
+        elif browser_only:
             denied = check_browser_only_request(
                 data, targets, ownership_proofs, depth=depth, stress_multiplier=stress_m,
             )
@@ -184,7 +217,10 @@ class handler(BaseHTTPRequestHandler):
                 ownership_proofs=ownership_proofs,
                 provider_keys=provider_keys,
             )
-            if browser_only:
+            if is_builder and not persist:
+                # No Redis configured: the browser keeps the live report.
+                report["stored"] = False
+            elif browser_only:
                 # Never write company evidence to cloud Redis or the Vercel
                 # filesystem. Browser receives the real live report and may
                 # explicitly download it locally.
@@ -194,6 +230,10 @@ class handler(BaseHTTPRequestHandler):
                 try:
                     save_job(report)
                 except Exception:
+                    if is_builder:
+                        report["stored"] = False
+                        send_event({"type": "final", "ok": True, "job_id": report.get("job_id"), "report": report})
+                        return
                     send_event({"type": "final", "ok": False, "error": "report persistence failed", "job_id": report.get("job_id")})
                     return
             send_event({"type": "final", "ok": True, "job_id": report.get("job_id"), "report": report})

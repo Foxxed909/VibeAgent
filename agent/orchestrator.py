@@ -75,6 +75,21 @@ def _emit(cb: EventCb, event: Dict[str, Any]) -> None:
             pass
 
 
+def _investigation_deadline() -> Optional[float]:
+    """Monotonic deadline for the investigate loop, or None for no limit."""
+    raw = (os.environ.get("VIBE_AGENT_INVESTIGATE_BUDGET_S") or "").strip()
+    if raw:
+        try:
+            seconds = float(raw)
+        except ValueError:
+            seconds = 0.0
+    elif os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        seconds = 180.0
+    else:
+        seconds = 0.0
+    return time.monotonic() + seconds if seconds > 0 else None
+
+
 def run_job(
     auth: Authorization,
     *,
@@ -368,10 +383,17 @@ def _run_job_impl(
     }
     stagnant_rounds = 0
 
+    # Serverless functions are hard-killed at their max duration (300s on
+    # Vercel). Stop investigating early enough to still synthesize a report.
+    investigate_deadline = _investigation_deadline()
     for round_i in range(profile.max_rounds):
         check_cancel()
         if len(report["tool_calls"]) >= profile.max_tool_calls:
             report["loop"]["stop_reason"] = "tool_budget_reached"
+            break
+        if investigate_deadline and time.monotonic() >= investigate_deadline:
+            report["loop"]["stop_reason"] = "time_budget_reached"
+            emit("notice", text="Time budget reached; writing the report with the evidence gathered so far.")
             break
         emit("round", index=round_i + 1, max=profile.max_rounds)
         try:

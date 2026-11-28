@@ -74,3 +74,22 @@ DEFAULT_DEPTH = "standard"
 def get_depth(name: str | None) -> DepthProfile:
     key = (name or DEFAULT_DEPTH).strip().lower()
     return DEPTHS.get(key, DEPTHS[DEFAULT_DEPTH])
+
+
+# Builder-only profile: the deployment owner's unlocked mode. Larger budgets,
+# still bounded so a single serverless invocation can finish its report.
+BUILDER_DEPTH = DepthProfile(
+    name="max",
+    max_rounds=24,
+    tool_timeout_s=25,
+    tool_retries=3,
+    force_api_finder=True,
+    follow_up_on_hits=True,
+    require_final_report=True,
+    max_paths_per_tool=80,
+    max_tool_calls=120,
+    max_retests=12,
+    stagnant_round_limit=4,
+    model_retries=3,
+)
+DEPTHS["max"] = BUILDER_DEPTH

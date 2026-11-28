@@ -70,6 +70,10 @@ def validate_requested_model(model: Optional[str]) -> Optional[str]:
     if not isinstance(model, str) or not model.strip() or len(model) > 160:
         raise OpenRouterError("invalid model identifier")
     selected = model.strip()
+    from .builder import custom_model_allowed
+
+    if custom_model_allowed(selected):
+        return selected
     if selected not in allowed_models():
         raise OpenRouterError("requested model is not in VIBE_AGENT_ALLOWED_MODELS")
     return selected

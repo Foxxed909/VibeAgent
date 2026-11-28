@@ -11,6 +11,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from agent.target_verification import VerificationError, approve_operator_target, confirm_challenge, create_challenge
+from agent import builder
 from api._security import (
     apply_cors,
     check_rate_limit,
@@ -54,10 +55,13 @@ class handler(BaseHTTPRequestHandler):
         if not check_rate_limit(self, "verify", _VERIFY_RATE_LIMIT, _VERIFY_RATE_WINDOW):
             return
 
+        is_builder = builder.is_builder_request(self)
         if action == "approve":
-            if not require_operator_scan_access(self):
+            # The owner's builder session stands in for the operator token;
+            # approval is still limited to VIBE_AGENT_OWNER_APPROVED_HOSTS.
+            if not is_builder and not require_operator_scan_access(self):
                 return
-        elif not require_scan_access(self, data.get("access_code")):
+        elif not is_builder and not require_scan_access(self, data.get("access_code")):
             return
 
         if not target:
