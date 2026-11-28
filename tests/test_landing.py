@@ -34,10 +34,12 @@ class LandingPageTests(unittest.TestCase):
         self.assertIn("currentAgent", html)
         self.assertNotIn("/thread.html?job=", html)
 
-    def test_waitlist_does_not_claim_unsaved_local_success(self):
+    def test_landing_does_not_call_removed_waitlist_endpoint(self):
+        # /api/waitlist returns 410 Gone; the landing page must not offer a
+        # form that can only fail, nor claim an unsaved local success.
         html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("/api/waitlist", html)
         self.assertNotIn("Saved locally", html)
-        self.assertIn("Could not reach the waitlist service", html)
 
     def test_landing_copy_matches_current_agent_surface(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")

@@ -4,91 +4,106 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Workspace — VibeAgent</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/theme.css" />
   <style>
-    :root {
-      --bg:#050505; --elev:#0d0d0d; --elev2:#111; --border:#1f1f1f;
-      --text:#fafafa; --muted:#a1a1aa; --accent:#22c55e; --info:#60a5fa;
-      --warn:#f59e0b; --danger:#ef4444; --mono:"JetBrains Mono",monospace;
-      --font:Inter,system-ui,sans-serif;
+    .page { max-width: 1240px; margin: 0 auto; padding: 32px 20px 80px; }
+    .page-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+    .page-head h1 { font-size: 1.75rem; font-weight: 700; font-stretch: 110%; letter-spacing: -.02em; line-height: 1.15; }
+    .tally { margin-top: 6px; color: var(--ink-2); font-size: .95rem; }
+    .tally b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .tally .hot { color: var(--sev-crit); }
+    .head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    #store-label { font-family: var(--mono); font-size: .76rem; color: var(--ink-3); }
+
+    .auth { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); margin-bottom: 20px; }
+    .auth .icon { color: var(--ink-3); }
+    .auth label { font-weight: 600; font-size: .88rem; }
+    .auth .input { flex: 1; min-width: 200px; max-width: 420px; min-height: 36px; padding: 6px 10px; }
+    .auth .hint { margin-left: auto; }
+
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto; }
+    .tab { border: 0; background: none; padding: 10px 14px; font-weight: 600; color: var(--ink-3); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: inline-flex; gap: 8px; align-items: center; }
+    .tab:hover { color: var(--ink); }
+    .tab.active { color: var(--ink); border-bottom-color: var(--flag); }
+    .tab .count { font-size: .74rem; font-weight: 600; background: var(--surface-2); color: var(--ink-2); border-radius: 3px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+    .panel-view { display: none; }
+    .panel-view.active { display: block; }
+
+    .t-title { font-weight: 600; }
+    .t-sub { font-family: var(--mono); font-size: .74rem; color: var(--ink-3); margin-top: 2px; overflow-wrap: anywhere; }
+    .sevcounts { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+    .row-actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    td.status { white-space: nowrap; }
+
+    .flist { display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+    .fitem { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: start; }
+    .fitem:last-child { border-bottom: 0; }
+    .fitem h3 { font-size: .96rem; font-weight: 600; line-height: 1.35; }
+    .fitem .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .fitem .loc { font-family: var(--mono); font-size: .76rem; color: var(--ink-2); margin-top: 6px; overflow-wrap: anywhere; }
+    .fitem .ev { font-family: var(--mono); font-size: .76rem; color: var(--ink-3); margin-top: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+    .empty { padding: 48px 20px; text-align: center; color: var(--ink-3); background: var(--surface); border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); }
+    .empty strong { display: block; color: var(--ink); font-size: 1rem; margin-bottom: 6px; }
+    .empty .btn { margin-top: 14px; }
+    .empty.error strong { color: var(--sev-crit); }
+    .skeleton { height: 14px; border-radius: 3px; background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--surface-2) 50%, var(--surface)), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    @media (max-width: 760px) {
+      .page { padding: 20px 16px 64px; }
+      .auth .hint { margin-left: 0; width: 100%; }
+      .fitem { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+      .fitem .row-actions { justify-content: flex-start; }
+      table.data .hide-sm { display: none; }
     }
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
-    a{color:inherit;text-decoration:none}
-    header{position:sticky;top:0;z-index:20;background:rgba(5,5,5,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
-    .bar{max-width:1180px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-    .brand{font-weight:800;letter-spacing:-.03em}.brand span{color:var(--accent)}
-    .spacer{flex:1}.btn{border:1px solid var(--border);border-radius:8px;padding:9px 13px;background:#111;color:var(--text);font-weight:600;cursor:pointer}
-    .btn.primary{background:var(--accent);border-color:var(--accent);color:#000}
-    main{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
-    .hero{display:flex;align-items:end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:26px}
-    h1{font-size:2rem;letter-spacing:-.04em}.sub{color:var(--muted);margin-top:6px}
-    .stats{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:12px;margin-bottom:24px}
-    .stat{background:var(--elev);border:1px solid var(--border);border-radius:12px;padding:16px}
-    .stat b{display:block;font-size:1.45rem}.stat span{color:var(--muted);font-size:.8rem}
-    .tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:18px;overflow:auto}
-    .tab{padding:10px 14px;border:none;background:none;color:var(--muted);font-weight:700;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
-    .tab.active{color:var(--text);border-color:var(--accent)}
-    .panel{display:none}.panel.active{display:block}
-    .card{background:var(--elev);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:10px}
-    .run-head,.finding-head,.report-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-    .title{font-weight:700}.mono{font-family:var(--mono);font-size:.76rem;color:var(--muted)}
-    .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-    .pill{font-size:.72rem;padding:3px 8px;border-radius:999px;background:#171717;color:var(--muted);border:1px solid #272727}
-    .pill.green{color:#86efac;background:rgba(34,197,94,.1)}.pill.red{color:#fca5a5;background:rgba(239,68,68,.1)}
-    .pill.orange{color:#fcd34d;background:rgba(245,158,11,.1)}.pill.blue{color:#93c5fd;background:rgba(59,130,246,.1)}
-    .actions{margin-left:auto;display:flex;gap:7px;flex-wrap:wrap}.actions a{font-size:.78rem;padding:6px 9px;border:1px solid var(--border);border-radius:7px;color:var(--muted)}
-    .actions a:hover{color:var(--text);border-color:#333}
-    .evidence{margin-top:10px;color:var(--muted);font-size:.88rem;white-space:pre-wrap;word-break:break-word}
-    .empty{padding:50px 20px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:12px}
-    .error{color:#fca5a5}
-    .workspace-auth{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
-    .workspace-auth input{flex:1;min-width:220px;background:var(--elev);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text)}
-    @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}.actions{margin-left:0;width:100%}}
   </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <a class="brand" href="/">Vibe<span>Agent</span></a>
-    <span class="pill green">workspace</span>
-    <span class="spacer"></span>
-    <button class="btn" id="refresh">Refresh</button>
-    <a class="btn" href="/settings">⚙ Keys</a>
-    <a class="btn primary" href="/scan">New scan</a>
+<header class="shell">
+  <div class="shell-inner">
+    <a href="/" class="brand"><svg class="brand-mark" aria-hidden="true"><use href="/assets/icons.svg#i-mark"/></svg>VibeAgent</a>
+    <nav class="shell-nav" aria-label="Primary">
+      <a href="/scan">New scan</a>
+      <a href="/app" aria-current="page">Workspace</a>
+      <a href="/settings">Keys</a>
+      <a href="/deploy">Self-host</a>
+    </nav>
   </div>
 </header>
-<main>
-  <section class="hero">
+<main class="page">
+  <div class="page-head">
     <div>
-      <h1>Security workspace</h1>
-      <p class="sub">Runs, findings and exportable reports across VibeAgent and BreakAgent.</p>
+      <h1>Workspace</h1>
+      <p class="tally"><b id="stat-runs">—</b> recent runs · <b id="stat-findings">—</b> findings · <b class="hot" id="stat-high">—</b> critical or high · <b id="stat-agents">—</b> agent modes used</p>
     </div>
-    <div class="mono" id="store-label">loading store…</div>
-  </section>
-
-  <section class="stats">
-    <div class="stat"><b id="stat-runs">—</b><span>Recent runs</span></div>
-    <div class="stat"><b id="stat-findings">—</b><span>Total findings</span></div>
-    <div class="stat"><b id="stat-high">—</b><span>Critical + high</span></div>
-    <div class="stat"><b id="stat-agents">—</b><span>Agent modes used</span></div>
-  </section>
-
-  <section class="workspace-auth">
-    <input id="workspace-token" type="password" autocomplete="off" placeholder="Workspace token" aria-label="Workspace token" />
-    <button class="btn" id="unlock">Unlock workspace</button>
-    <span class="mono">kept in this tab only</span>
-  </section>
-
-  <div class="tabs">
-    <button class="tab active" data-tab="runs">Runs</button>
-    <button class="tab" data-tab="findings">Findings</button>
-    <button class="tab" data-tab="reports">Reports</button>
+    <div class="head-actions">
+      <span id="store-label">loading store…</span>
+      <button class="btn" id="refresh" type="button"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-refresh"/></svg>Refresh</button>
+      <a class="btn btn-primary" href="/scan">New scan</a>
+    </div>
   </div>
 
-  <section class="panel active" id="panel-runs"></section>
-  <section class="panel" id="panel-findings"></section>
-  <section class="panel" id="panel-reports"></section>
+  <section class="auth" aria-label="Workspace access">
+    <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>
+    <label for="workspace-token">Workspace token</label>
+    <input class="input" id="workspace-token" type="password" autocomplete="off" placeholder="VIBE_AGENT_WORKSPACE_TOKEN" />
+    <button class="btn" id="unlock" type="button">Unlock</button>
+    <span class="hint">Kept in this browser tab only.</span>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Workspace views">
+    <button class="tab active" role="tab" aria-selected="true" aria-controls="panel-runs" data-tab="runs">Runs <span class="count" id="count-runs">0</span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="panel-findings" data-tab="findings">Findings <span class="count" id="count-findings">0</span></button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="panel-reports" data-tab="reports">Reports</button>
+  </div>
+
+  <section class="panel-view active" role="tabpanel" id="panel-runs"></section>
+  <section class="panel-view" role="tabpanel" id="panel-findings"></section>
+  <section class="panel-view" role="tabpanel" id="panel-reports"></section>
 </main>
 
 <script>
@@ -100,6 +115,7 @@
   let jobs = [];
   const workspaceTokenInput = document.getElementById('workspace-token');
   workspaceTokenInput.value = sessionStorage.getItem('vibeagent_workspace_token') || '';
+  const SEV_RANK = {critical: 5, high: 4, medium: 3, low: 2, info: 1};
 
   function esc(v) {
     return String(v == null ? '' : v)
@@ -107,46 +123,56 @@
       .replaceAll('"','&quot;').replaceAll("'","&#039;");
   }
 
-  function pill(text, cls='') {
-    return '<span class="pill ' + cls + '">' + esc(text) + '</span>';
+  function sevClass(sev) {
+    sev = String(sev || 'info').toLowerCase();
+    return SEV_RANK[sev] ? sev : 'info';
   }
-
-  function severityClass(sev) {
-    sev = String(sev || '').toLowerCase();
-    if (sev === 'critical' || sev === 'high') return 'red';
-    if (sev === 'medium') return 'orange';
-    if (sev === 'low' || sev === 'info') return 'blue';
-    return '';
+  function sevPill(sev, label) {
+    const s = sevClass(sev);
+    return '<span class="sev sev-' + s + '">' + esc(label || s) + '</span>';
+  }
+  function statusBadge(status) {
+    const s = String(status || 'unknown');
+    const cls = s === 'completed' || s === 'dry_run_ok' ? '' : (s === 'running' || s === 'queued' ? ' running' : (s === 'partial' ? ' neutral' : ' error'));
+    return '<span class="badge' + cls + '">' + esc(s) + '</span>';
+  }
+  function empty(title, text, action) {
+    return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(text) +
+      (action ? '<div><a class="btn btn-primary" href="/scan">Start a scan</a></div>' : '') + '</div>';
   }
 
   function selectTab(name) {
-    document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab === name));
+    document.querySelectorAll('.tab').forEach(el => {
+      const on = el.dataset.tab === name;
+      el.classList.toggle('active', on);
+      el.setAttribute('aria-selected', String(on));
+    });
     Object.entries(panels).forEach(([k, el]) => el.classList.toggle('active', k === name));
   }
   document.querySelectorAll('.tab').forEach(el => el.onclick = () => selectTab(el.dataset.tab));
 
   function renderRuns() {
     if (!jobs.length) {
-      panels.runs.innerHTML = '<div class="empty">No persisted runs yet. Start a scan to create the first workspace run.</div>';
+      panels.runs.innerHTML = empty('No runs yet', 'Persisted VibeAgent and BreakAgent runs appear here once a scan finishes.', true);
       return;
     }
-    panels.runs.innerHTML = jobs.map(job => {
-      const s = job.summary || {};
-      const sev = s.severity || {};
-      const target = (job.targets || [])[0] || '—';
-      return '<article class="card">' +
-        '<div class="run-head"><div><div class="title">' + esc(job.agent_name || 'VibeAgent') + ' · ' + esc(job.app_name || job.company_name || target) + '</div>' +
-        '<div class="mono">' + esc(job.job_id) + ' · ' + esc(target) + '</div></div>' +
-        '<div class="actions"><a href="/thread?job=' + encodeURIComponent(job.job_id) + '">Open thread</a></div></div>' +
-        '<div class="meta">' +
-          pill(job.status || 'unknown', job.status === 'completed' ? 'green' : '') +
-          pill(job.execution_backend || 'portable', 'blue') +
-          pill(job.depth || 'standard') +
-          pill((s.total_findings || 0) + ' findings') +
-          (sev.critical ? pill(sev.critical + ' critical', 'red') : '') +
-          (sev.high ? pill(sev.high + ' high', 'red') : '') +
-        '</div></article>';
-    }).join('');
+    panels.runs.innerHTML = '<div class="table-wrap"><table class="data"><thead><tr>' +
+      '<th>Run</th><th>Status</th><th class="hide-sm">Backend · depth</th><th class="num">Findings</th><th><span class="sr-only">Actions</span></th>' +
+      '</tr></thead><tbody>' + jobs.map(job => {
+        const s = job.summary || {};
+        const sev = s.severity || {};
+        const target = (job.targets || [])[0] || '—';
+        const extra = (job.targets || []).length > 1 ? ' +' + ((job.targets || []).length - 1) : '';
+        const counts = ['critical', 'high', 'medium'].filter(k => sev[k]).map(k => sevPill(k, sev[k] + ' ' + k)).join('');
+        return '<tr>' +
+          '<td><div class="t-title">' + esc(job.agent_name || 'VibeAgent') + ' · ' + esc(job.app_name || job.company_name || target) + '</div>' +
+          '<div class="t-sub">' + esc(target) + esc(extra) + ' · ' + esc(job.job_id) + '</div></td>' +
+          '<td class="status">' + statusBadge(job.status) + '</td>' +
+          '<td class="hide-sm">' + esc(job.execution_backend || 'portable') + ' · ' + esc(job.depth || 'standard') + '</td>' +
+          '<td class="num"><div class="t-title">' + esc(s.total_findings || 0) + '</div><div class="sevcounts">' + counts + '</div></td>' +
+          '<td><div class="row-actions"><a class="btn btn-sm" href="/thread?job=' + encodeURIComponent(job.job_id) + '">Open thread</a></div></td>' +
+        '</tr>';
+      }).join('') + '</tbody></table></div>';
   }
 
   function flattenedFindings() {
@@ -154,69 +180,91 @@
     for (const job of jobs) {
       for (const finding of (job.findings || [])) out.push({ job, finding });
     }
-    const rank = {critical:5,high:4,medium:3,low:2,info:1};
-    out.sort((a,b) => (rank[b.finding.severity]||0) - (rank[a.finding.severity]||0));
+    out.sort((a, b) => (SEV_RANK[sevClass(b.finding.severity)] || 0) - (SEV_RANK[sevClass(a.finding.severity)] || 0));
     return out;
   }
 
   function renderFindings() {
     const rows = flattenedFindings();
     if (!rows.length) {
-      panels.findings.innerHTML = '<div class="empty">No structured findings in the recent persisted runs.</div>';
+      panels.findings.innerHTML = empty('No findings in recent runs', 'Structured findings from persisted runs are collected here, highest severity first.');
       return;
     }
-    panels.findings.innerHTML = rows.map(({job,finding:f}) =>
-      '<article class="card"><div class="finding-head"><div><div class="title">' + esc(f.title || 'Finding') + '</div>' +
-      '<div class="mono">' + esc(f.id || '') + ' · ' + esc(job.agent_name || '') + ' · ' + esc(job.job_id || '') + '</div></div>' +
-      '<div class="actions"><a href="/thread?job=' + encodeURIComponent(job.job_id) + '">Thread</a></div></div>' +
-      '<div class="meta">' + pill(f.severity || 'info', severityClass(f.severity)) +
-      pill(f.validation_status || 'unconfirmed') + (f.cwe ? pill(f.cwe) : '') + (f.owasp ? pill(f.owasp) : '') + '</div>' +
-      '<div class="evidence">' + esc(f.location || '') + (f.evidence ? '\n' + esc(f.evidence) : '') + '</div></article>'
-    ).join('');
+    panels.findings.innerHTML = '<div class="flist">' + rows.map(({job, finding: f}) =>
+      '<article class="fitem">' +
+        '<div>' + sevPill(f.severity) + '</div>' +
+        '<div><h3>' + esc(f.title || 'Finding') + '</h3>' +
+          '<div class="meta"><span class="tag">' + esc(f.validation_status || 'unconfirmed') + '</span>' +
+          (f.cwe ? '<span class="tag">' + esc(f.cwe) + '</span>' : '') +
+          (f.owasp ? '<span class="tag">' + esc(f.owasp) + '</span>' : '') +
+          (f.tool ? '<span class="tag mono">' + esc(f.tool) + '</span>' : '') + '</div>' +
+          (f.location ? '<div class="loc">' + esc(f.location) + '</div>' : '') +
+          (f.evidence ? '<div class="ev">' + esc(f.evidence) + '</div>' : '') +
+          '<div class="t-sub">' + esc(f.id || '') + ' · ' + esc(job.agent_name || '') + ' · ' + esc(job.job_id || '') + '</div></div>' +
+        '<div class="row-actions"><a class="btn btn-sm" href="/thread?job=' + encodeURIComponent(job.job_id) + '">Thread</a></div>' +
+      '</article>'
+    ).join('') + '</div>';
   }
 
   function renderReports() {
     if (!jobs.length) {
-      panels.reports.innerHTML = '<div class="empty">Completed persisted jobs will appear here with JSON and SARIF downloads.</div>';
+      panels.reports.innerHTML = empty('No reports yet', 'Completed persisted runs appear here with JSON and SARIF downloads.');
       return;
     }
-    panels.reports.innerHTML = jobs.map(job => {
-      const id = encodeURIComponent(job.job_id || '');
-      return '<article class="card"><div class="report-head"><div><div class="title">' +
-        esc(job.agent_name || 'VibeAgent') + ' report</div><div class="mono">' + esc(job.job_id || '') +
-        ' · ' + esc(job.execution_backend || 'portable') + '</div></div>' +
-        '<div class="actions"><a href="/api/report?id=' + id + '&format=json">JSON</a>' +
-        '<a href="/api/report?id=' + id + '&format=sarif">SARIF</a>' +
-        '<a href="/thread?job=' + id + '">View</a></div></div></article>';
-    }).join('');
+    panels.reports.innerHTML = '<div class="table-wrap"><table class="data"><thead><tr>' +
+      '<th>Report</th><th class="hide-sm">Backend</th><th class="num hide-sm">Findings</th><th><span class="sr-only">Downloads</span></th>' +
+      '</tr></thead><tbody>' + jobs.map(job => {
+        const id = encodeURIComponent(job.job_id || '');
+        return '<tr><td><div class="t-title">' + esc(job.agent_name || 'VibeAgent') + ' report</div><div class="t-sub">' + esc(job.job_id || '') + '</div></td>' +
+          '<td class="hide-sm">' + esc(job.execution_backend || 'portable') + '</td>' +
+          '<td class="num hide-sm">' + esc((job.summary || {}).total_findings || 0) + '</td>' +
+          '<td><div class="row-actions">' +
+            '<a class="btn btn-sm" href="/api/report?id=' + id + '&format=json">JSON</a>' +
+            '<a class="btn btn-sm" href="/api/report?id=' + id + '&format=sarif">SARIF</a>' +
+            '<a class="btn btn-sm btn-quiet" href="/thread?job=' + id + '">View</a>' +
+          '</div></td></tr>';
+      }).join('') + '</tbody></table></div>';
   }
 
   function renderStats() {
     const findings = flattenedFindings();
-    const high = findings.filter(x => ['critical','high'].includes(String(x.finding.severity || '').toLowerCase())).length;
+    const high = findings.filter(x => ['critical','high'].includes(sevClass(x.finding.severity))).length;
     const modes = new Set(jobs.map(j => j.agent_name || j.agent_mode).filter(Boolean));
     document.getElementById('stat-runs').textContent = jobs.length;
     document.getElementById('stat-findings').textContent = findings.length;
     document.getElementById('stat-high').textContent = high;
     document.getElementById('stat-agents').textContent = modes.size;
+    document.getElementById('count-runs').textContent = jobs.length;
+    document.getElementById('count-findings').textContent = findings.length;
   }
 
   async function load() {
-    Object.values(panels).forEach(p => p.innerHTML = '<div class="empty">Loading…</div>');
+    const skeleton = '<div class="flist">' + Array.from({length: 4}, () =>
+      '<div class="fitem"><div class="skeleton" style="width:70px"></div><div><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:35%;margin-top:8px"></div></div><div></div></div>').join('') + '</div>';
+    Object.values(panels).forEach(p => p.innerHTML = skeleton);
     try {
       const token = workspaceTokenInput.value.trim();
       const res = await fetch('/api/jobs?limit=40&include=findings', {
         headers: token ? {'X-VibeAgent-Workspace-Token': token} : {},
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Failed to load jobs');
+      let data = null;
+      try { data = await res.json(); } catch { data = null; }
+      if (!res.ok || !data || !data.ok) {
+        const err = new Error((data && data.error) || ('The workspace API returned HTTP ' + res.status + '.'));
+        err.status = res.status;
+        throw err;
+      }
       jobs = data.jobs || [];
       document.getElementById('store-label').textContent = (data.store || 'unknown') + ' · ' + jobs.length + ' runs';
       renderRuns(); renderFindings(); renderReports(); renderStats();
     } catch (e) {
       jobs = [];
       document.getElementById('store-label').textContent = 'workspace unavailable';
-      Object.values(panels).forEach(p => p.innerHTML = '<div class="empty error">' + esc(e.message || e) + '</div>');
+      const message = String(e.message || e);
+      const locked = e.status === 401 || e.status === 503;
+      Object.values(panels).forEach(p => p.innerHTML = '<div class="empty error"><strong>' +
+        (locked ? 'Workspace is locked' : 'Could not load the workspace') + '</strong>' +
+        esc(locked ? message + '. Enter the workspace token above and choose Unlock.' : message) + '</div>');
       renderStats();
     }
   }
@@ -228,6 +276,7 @@
     else sessionStorage.removeItem('vibeagent_workspace_token');
     load();
   };
+  workspaceTokenInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('unlock').click(); });
   load();
 </script>
 </body>

@@ -3,400 +3,415 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VibeAgent — Authorized Security Testing, Affordable</title>
-  <meta name="description" content="Autonomous authorized pentesting for apps you own. Hobby ($50) and Enterprise. Exact targets only. Powered by VibeHacking tools." />
+  <title>VibeAgent — Authorized security testing that stops at your property line</title>
+  <meta name="description" content="Autonomous, authorized security testing for apps you own. Exact targets, verified ownership, evidence-backed findings with JSON and SARIF reports." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/theme.css" />
   <style>
-    :root {
-      --bg: #050505;
-      --bg-elevated: #0c0c0c;
-      --border: #1a1a1a;
-      --border-hover: #2a2a2a;
-      --text: #fafafa;
-      --text-muted: #a1a1aa;
-      --accent: #22c55e;
-      --accent-dim: rgba(34, 197, 94, 0.15);
-      --radius: 12px;
-      --font: 'Inter', system-ui, -apple-system, sans-serif;
-      --mono: 'JetBrains Mono', ui-monospace, monospace;
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+    h1, h2, h3 { font-stretch: 112%; letter-spacing: -.02em; line-height: 1.08; text-wrap: balance; }
+    h2 { font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 700; }
+    h3 { font-size: 1.08rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+    .lede { color: var(--ink-2); font-size: 1.06rem; max-width: 60ch; }
+    section { padding: 96px 0; }
+    .section-head { display: grid; gap: 14px; max-width: 760px; margin-bottom: 48px; }
+
+    /* Nav */
+    .topnav { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--ground) 92%, transparent); backdrop-filter: saturate(1.2) blur(10px); border-bottom: 1px solid var(--line); }
+    .topnav-inner { max-width: 1240px; margin: 0 auto; padding: 0 24px; height: 60px; display: flex; align-items: center; gap: 28px; }
+    .topnav nav { display: flex; gap: 2px; flex: 1; }
+    .topnav nav a { color: var(--ink-2); text-decoration: none; font-weight: 500; font-size: .92rem; padding: 6px 10px; border-radius: var(--radius); }
+    .topnav nav a:hover { color: var(--ink); background: var(--surface-2); }
+    .topnav .actions { display: flex; gap: 8px; }
+
+    /* Hero */
+    .hero { padding: 56px 0 72px; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
+    .hero h1 { font-size: clamp(2.4rem, 5vw, 4.1rem); font-weight: 800; font-stretch: 110%; letter-spacing: -.035em; line-height: 1.0; }
+    .hero h1 .tape { color: var(--flag); }
+    .hero .lede { margin-top: 22px; font-size: 1.12rem; }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 30px; }
+    .hero-note { margin-top: 14px; font-size: .84rem; color: var(--ink-3); }
+    .gate { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 8px 28px; font-size: .86rem; color: var(--ink-2); }
+    .gate span { display: inline-flex; gap: 7px; align-items: center; }
+    .gate .icon { color: var(--flag); width: 16px; height: 16px; }
+
+    .plat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; }
+    .plat-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--line); font-size: .78rem; color: var(--ink-3); }
+    .plat-bar b { color: var(--ink); font-weight: 600; }
+    .plat svg { width: 100%; height: auto; }
+    .plat .grid line { stroke: var(--line); stroke-width: 1; }
+    .plat .t { font-family: var(--mono); font-size: 12px; fill: var(--ink-2); }
+    .plat .t-strong { font-family: var(--mono); font-size: 13px; font-weight: 600; fill: var(--ink); }
+    .plat .t-small { font-family: var(--font); font-size: 11px; font-weight: 600; letter-spacing: .04em; fill: var(--ink-3); }
+    .plat .t-ok { font-family: var(--font); font-size: 11px; font-weight: 700; letter-spacing: .04em; fill: var(--ok); }
+    .plat .parcel { fill: color-mix(in srgb, var(--flag) 5%, transparent); stroke: var(--flag); stroke-width: 2.25; stroke-dasharray: 10 6; }
+    .plat .stake { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+    .plat .pennant { fill: var(--flag); }
+    .plat .traverse { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 600; stroke-dashoffset: 0; animation: traverse 2.2s var(--ease-out) .25s backwards; }
+    .plat .station { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+    .plat .outside { fill: url(#hatch); stroke: var(--line-strong); stroke-width: 1.25; }
+    .plat .hatch-line { stroke: var(--line-strong); stroke-width: 1; }
+    .plat .blocked { stroke: var(--ink-3); stroke-width: 1.25; stroke-dasharray: 2 5; fill: none; }
+    .plat .xmark { stroke: var(--sev-crit); stroke-width: 2; stroke-linecap: round; }
+    .plat .pin { animation: pin-in .5s var(--ease-out) backwards; }
+    .plat .pin-1 { animation-delay: 1.5s; } .plat .pin-2 { animation-delay: 1.9s; }
+    .plat .pin-high { fill: var(--sev-high); } .plat .pin-med { fill: var(--sev-med); }
+    .plat .pin-num { font-family: var(--font); font-size: 11px; font-weight: 700; fill: #fff; }
+    @keyframes traverse { from { stroke-dashoffset: 600; } }
+    @keyframes pin-in { from { opacity: 0; transform: translateY(-6px); } }
+    .plat-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--line); }
+    .plat-legend div { padding: 12px 16px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: start; font-size: .84rem; }
+    .plat-legend div + div { border-left: 1px solid var(--line); }
+    .plat-legend .sev { grid-row: span 2; }
+    .plat-legend b { font-weight: 600; }
+    .plat-legend code { color: var(--ink-3); font-size: .76rem; }
+
+    /* Traverse steps */
+    .steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+    .steps::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; border-top: 2px dashed var(--line-strong); }
+    .steps li { position: relative; padding-right: 28px; }
+    .steps .stn { width: 24px; height: 24px; border-radius: 50%; background: var(--ground); border: 2px solid var(--ink); display: grid; place-items: center; font-size: .72rem; font-weight: 700; position: relative; margin-bottom: 22px; }
+    .steps li:nth-child(2) .stn { border-color: var(--flag); color: var(--flag); }
+    .steps h3 { margin-bottom: 8px; }
+    .steps p { color: var(--ink-2); font-size: .94rem; }
+    .steps code { font-size: .8rem; overflow-wrap: anywhere; }
+
+    /* Agents */
+    .agents { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+    .agent { padding: 32px; display: grid; gap: 14px; align-content: start; }
+    .agent + .agent { border-left: 1px solid var(--line); }
+    .agent-name { display: flex; align-items: baseline; gap: 10px; }
+    .agent-name h3 { font-size: 1.45rem; }
+    .agent-name span { color: var(--ink-3); font-weight: 500; }
+    .agent p { color: var(--ink-2); max-width: 52ch; }
+    .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+    .backends { grid-column: 1 / -1; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); }
+    .backends div { padding: 20px 32px; display: grid; gap: 4px; align-content: start; }
+    .backends div + div { border-left: 1px solid var(--line); }
+    .backends b { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+    .backends p { color: var(--ink-2); font-size: .9rem; }
+
+    /* Report sample */
+    .report-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px; align-items: start; }
+    .finding { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; display: grid; gap: 14px; box-shadow: var(--shadow); }
+    .finding-top { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .finding h3 { font-size: 1.2rem; }
+    .finding dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 16px; font-size: .9rem; }
+    .finding dt { color: var(--ink-3); }
+    .finding dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    .finding .evidence { font-family: var(--mono); font-size: .8rem; background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; color: var(--ink); }
+    .synthetic { font-size: .78rem; color: var(--ink-3); }
+    .json { background: var(--shell); color: var(--on-shell); border-radius: var(--radius-lg); padding: 20px 22px; font-family: var(--mono); font-size: .78rem; line-height: 1.7; overflow-x: auto; white-space: pre; }
+    .json .k { color: #f7a8c8; } .json .s { color: #c9d1c6; } .json .n { color: #9fc1ff; }
+    .formats { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+    /* Boundary rules: the flag field */
+    .rules { background: var(--flag); color: var(--on-flag); }
+    .rules h2 { color: var(--on-flag); }
+    .rules .lede { color: color-mix(in srgb, var(--on-flag) 86%, transparent); }
+    .rules ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0; border-top: 2px solid color-mix(in srgb, var(--on-flag) 40%, transparent); }
+    .rules li { padding: 22px 24px 4px 0; display: grid; gap: 6px; }
+    .rules li b { font-weight: 700; font-size: 1.02rem; }
+    .rules li span { color: color-mix(in srgb, var(--on-flag) 86%, transparent); font-size: .92rem; }
+    .rules code { font-size: .82rem; overflow-wrap: anywhere; }
+
+    /* Pricing */
+    .price-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+    .price-table th, .price-table td { padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; font-size: .94rem; }
+    .price-table thead th { vertical-align: bottom; padding-top: 24px; padding-bottom: 20px; }
+    .price-table thead th:not(:first-child) { width: 34%; }
+    .price-table tbody th { font-weight: 500; color: var(--ink-3); width: 32%; }
+    .price-table td + td, .price-table th + th { border-left: 1px solid var(--line); }
+    .price-table .tier { font-size: 1.3rem; font-weight: 700; font-stretch: 112%; }
+    .price-table .price { font-size: 2.2rem; font-weight: 800; font-stretch: 108%; letter-spacing: -.03em; line-height: 1.1; margin-top: 6px; }
+    .price-table .price small { font-size: .95rem; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
+    .price-table .who { color: var(--ink-2); font-weight: 400; font-size: .9rem; margin-top: 4px; }
+    .price-table tfoot td { border-bottom: 0; padding: 20px; }
+    .dash { color: var(--ink-3); }
+
+    .selfhost { border-top: 1px solid var(--line); padding: 72px 0; }
+    .selfhost-inner { display: flex; justify-content: space-between; gap: 32px; align-items: center; flex-wrap: wrap; }
+    .selfhost h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); }
+    .selfhost p { color: var(--ink-2); margin-top: 10px; max-width: 60ch; }
+
+    @media (max-width: 1020px) {
+      .hero-grid, .report-grid { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr 1fr; row-gap: 40px; }
+      .steps::before { display: none; }
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: var(--font);
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: inherit; text-decoration: none; }
-    .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
-    nav {
-      position: sticky; top: 0; z-index: 50;
-      background: rgba(5,5,5,0.8);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
-    .nav-inner {
-      display: flex; align-items: center; justify-content: space-between;
-      height: 64px;
-    }
-    .logo {
-      font-weight: 700; font-size: 1.15rem; letter-spacing: -0.02em;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .logo-mark {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: linear-gradient(135deg, var(--accent), #16a34a);
-      display: grid; place-items: center; font-size: 14px;
-    }
-    .nav-links { display: flex; gap: 28px; align-items: center; }
-    .nav-links a { color: var(--text-muted); font-size: 0.9rem; font-weight: 500; transition: color 0.15s; }
-    .nav-links a:hover { color: var(--text); }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      padding: 10px 18px; border-radius: 8px; font-weight: 600; font-size: 0.9rem;
-      transition: all 0.15s; cursor: pointer; border: none;
-    }
-    .btn-primary { background: var(--accent); color: #000; }
-    .btn-primary:hover { background: #16a34a; transform: translateY(-1px); }
-    .btn-ghost {
-      background: transparent; color: var(--text); border: 1px solid var(--border);
-    }
-    .btn-ghost:hover { border-color: var(--border-hover); background: var(--bg-elevated); }
-    .hero {
-      padding: 100px 0 80px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-    .hero::before {
-      content: '';
-      position: absolute; inset: 0;
-      background:
-        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(34,197,94,0.18), transparent),
-        radial-gradient(ellipse 60% 40% at 80% 60%, rgba(59,130,246,0.08), transparent);
-      pointer-events: none;
-    }
-    .badge {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 14px; border-radius: 999px;
-      background: var(--accent-dim); color: var(--accent);
-      font-size: 0.8rem; font-weight: 600; margin-bottom: 24px;
-      border: 1px solid rgba(34,197,94,0.25);
-    }
-    .hero h1 {
-      font-size: clamp(2.4rem, 5.5vw, 3.8rem);
-      font-weight: 800; letter-spacing: -0.04em; line-height: 1.1;
-      max-width: 800px; margin: 0 auto 20px;
-    }
-    .hero h1 span { color: var(--accent); }
-    .hero-sub {
-      font-size: 1.15rem; color: var(--text-muted);
-      max-width: 560px; margin: 0 auto 36px;
-    }
-    .hero-cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    .hero-note {
-      margin-top: 28px; font-size: 0.85rem; color: var(--text-muted);
-      font-family: var(--mono);
-    }
-    section { padding: 80px 0; }
-    .section-label {
-      font-size: 0.8rem; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--accent); margin-bottom: 12px;
-    }
-    .section-title {
-      font-size: clamp(1.8rem, 3.5vw, 2.4rem);
-      font-weight: 700; letter-spacing: -0.03em; margin-bottom: 16px;
-    }
-    .section-desc { color: var(--text-muted); max-width: 540px; margin-bottom: 48px; }
-    .steps {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 20px;
-    }
-    .step {
-      background: var(--bg-elevated); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 28px;
-    }
-    .step-num { font-family: var(--mono); font-size: 0.8rem; color: var(--accent); margin-bottom: 12px; }
-    .step h3 { font-size: 1.1rem; margin-bottom: 8px; }
-    .step p { color: var(--text-muted); font-size: 0.95rem; }
-    .tiers {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 24px; margin-top: 16px;
-    }
-    .tier {
-      background: var(--bg-elevated); border: 1px solid var(--border);
-      border-radius: 16px; padding: 32px; position: relative;
-    }
-    .tier.featured {
-      border-color: rgba(34,197,94,0.4);
-      box-shadow: 0 0 0 1px rgba(34,197,94,0.15), 0 20px 40px -20px rgba(34,197,94,0.2);
-    }
-    .tier-badge {
-      position: absolute; top: -12px; right: 24px;
-      background: var(--accent); color: #000; font-size: 0.75rem;
-      font-weight: 700; padding: 4px 12px; border-radius: 999px;
-    }
-    .tier h3 { font-size: 1.35rem; margin-bottom: 4px; }
-    .tier-price {
-      font-size: 2.4rem; font-weight: 800; letter-spacing: -0.03em;
-      margin: 16px 0 8px;
-    }
-    .tier-price span { font-size: 1rem; font-weight: 500; color: var(--text-muted); }
-    .tier-desc { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 24px; }
-    .tier ul { list-style: none; margin-bottom: 28px; }
-    .tier li {
-      padding: 8px 0; font-size: 0.95rem;
-      display: flex; align-items: flex-start; gap: 10px;
-    }
-    .tier li::before { content: '✓'; color: var(--accent); font-weight: 700; flex-shrink: 0; }
-    .tier .btn { width: 100%; }
-    .scope-box {
-      background: var(--bg-elevated); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 28px; margin-top: 40px;
-    }
-    .scope-box h3 { margin-bottom: 12px; font-size: 1.1rem; }
-    .scope-box p, .scope-box li { color: var(--text-muted); font-size: 0.95rem; }
-    .scope-box ul { margin: 12px 0 0 20px; }
-    .scope-box code {
-      font-family: var(--mono); font-size: 0.85rem;
-      background: #111; padding: 2px 6px; border-radius: 4px; color: var(--accent);
-    }
-    .waitlist {
-      margin-top: 48px; padding: 28px; border: 1px solid var(--border);
-      border-radius: var(--radius); background: var(--bg-elevated);
-      display: flex; flex-wrap: wrap; gap: 12px; align-items: end;
-    }
-    .waitlist label { font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 6px; }
-    .waitlist input {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px 14px; color: var(--text); font-size: 0.95rem; min-width: 240px;
-    }
-    .cta-band {
-      text-align: center; padding: 80px 0;
-      background: linear-gradient(180deg, transparent, rgba(34,197,94,0.06));
-      border-top: 1px solid var(--border);
-    }
-    .cta-band h2 { font-size: 2rem; font-weight: 700; margin-bottom: 12px; letter-spacing: -0.03em; }
-    .cta-band p { color: var(--text-muted); margin-bottom: 28px; }
-    footer {
-      border-top: 1px solid var(--border); padding: 40px 0;
-      color: var(--text-muted); font-size: 0.85rem;
-    }
-    .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
-    @media (max-width: 640px) {
-      .nav-links { display: none; }
-      .hero { padding: 60px 0 50px; }
-      section { padding: 60px 0; }
+    @media (max-width: 760px) {
+      .wrap, .topnav-inner { padding: 0 16px; }
+      .topnav nav, .topnav .actions .btn-quiet { display: none; }
+      .topnav-inner { justify-content: space-between; }
+      section { padding: 64px 0; }
+      .hero { padding: 36px 0 56px; }
+      .gate { grid-template-columns: 1fr; }
+      .steps { grid-template-columns: 1fr; }
+      .agents, .backends { grid-template-columns: 1fr; }
+      .agent + .agent, .backends div + div { border-left: 0; border-top: 1px solid var(--line); }
+      .agent, .backends div { padding: 22px; }
+      .plat-legend { grid-template-columns: 1fr; }
+      .plat-legend div + div { border-left: 0; border-top: 1px solid var(--line); }
+      .finding dl { grid-template-columns: 1fr; gap: 2px; }
+      .finding dd { margin-bottom: 8px; }
+      .price-table, .price-table thead, .price-table tbody, .price-table tfoot { display: block; }
+      .price-table tr { display: grid; grid-template-columns: 1fr 1fr; }
+      .price-table th, .price-table td { padding: 10px 12px; font-size: .88rem; }
+      .price-table thead th:first-child, .price-table tfoot td:first-child { display: none; }
+      .price-table thead th:not(:first-child) { width: auto; }
+      .price-table thead th:nth-child(2), .price-table tbody td:nth-of-type(1), .price-table tfoot td:nth-child(2) { border-left: 0; }
+      .price-table tbody th { grid-column: 1 / -1; width: auto; padding-bottom: 0; border-bottom: 0; font-size: .76rem; font-weight: 600; }
+      .price-table tbody td { border-top: 0; }
+      .price-table .price { font-size: 1.6rem; }
+      .price-table tfoot td { padding: 12px; }
+      .price-table tfoot td { display: grid; }
+      .price-table tfoot .btn { white-space: normal; padding: 8px 10px; min-height: 44px; height: 100%; }
+      .plat .t { font-size: 17px; }
+      .plat .t-strong { font-size: 19px; }
+      .plat .t-ok { font-size: 14px; letter-spacing: .02em; }
+      .plat .t-small { font-size: 12px; letter-spacing: 0; }
+      .plat-bar { font-size: .74rem; }
     }
   </style>
 </head>
 <body>
-  <nav>
-    <div class="container nav-inner">
-      <a href="/" class="logo"><span class="logo-mark">V</span> VibeAgent</a>
-      <div class="nav-links">
+  <header class="topnav">
+    <div class="topnav-inner">
+      <a href="/" class="brand"><svg class="brand-mark" aria-hidden="true"><use href="/assets/icons.svg#i-mark"/></svg>VibeAgent</a>
+      <nav aria-label="Primary">
         <a href="#how">How it works</a>
-        <a href="#platform">Platform</a>
-        <a href="/app">Workspace</a>
-        <a href="/settings">Settings · Keys</a>
-        <a href="/deploy">Self-host</a>
+        <a href="#agents">Agents</a>
         <a href="#pricing">Pricing</a>
-        <a href="#scope">Scope rules</a>
+        <a href="/deploy">Self-host</a>
+        <a href="/app">Workspace</a>
+        <a href="/settings">Keys</a>
+      </nav>
+      <div class="actions">
+        <a href="/thread?demo=vibe" class="btn btn-quiet">Demo</a>
         <a href="/scan" class="btn btn-primary">Start a scan</a>
       </div>
     </div>
-  </nav>
-
-  <header class="hero">
-    <div class="container">
-      <div class="badge">Authorized testing only · Exact targets</div>
-      <h1>Affordable autonomous<br/><span>security testing</span></h1>
-      <p class="hero-sub">
-        Run VibeAgent for discovery or BreakAgent for validation. Stream evidence live,
-        execute bounded tools locally or through an approved VibeHacking worker, then export JSON or SARIF reports.
-      </p>
-      <div class="hero-cta">
-        <a href="/thread?demo=vibe" class="btn btn-primary">Try free UI demo</a>
-        <a href="/scan" class="btn btn-ghost">Launch an authorized scan</a>
-        <a href="#how" class="btn btn-ghost">See how it works</a>
-        <a href="/deploy" class="btn btn-ghost">Deploy your own copy</a>
-      </div>
-      <p class="hero-note">Demo uses sample data only · No signup or key · Real scans still verify target ownership</p>
-    </div>
   </header>
 
-  <section id="how">
-    <div class="container">
-      <div class="section-label">How it works</div>
-      <h2 class="section-title">From authorization to report in one flow</h2>
-      <p class="section-desc">No documents to upload. Just exact targets and a clear confirmation.</p>
-      <div class="steps">
-        <div class="step">
-          <div class="step-num">01</div>
-          <h3>Declare exact targets</h3>
-          <p>Paste hosts, URLs, or (Enterprise) IP ranges. Hobby uses exact URLs/hosts only, including exact Vercel app hostnames.</p>
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div>
+          <h1 id="hero-title">Security testing that stops at your <span class="tape">property line.</span></h1>
+          <p class="lede">VibeAgent probes only the exact hosts you declare and prove you control, follows the evidence round by round, and returns findings you can verify, as JSON or SARIF.</p>
+          <div class="hero-actions">
+            <a href="/scan" class="btn btn-primary btn-lg">Start a scan <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-arrow"/></svg></a>
+            <a href="/thread?demo=vibe" class="btn btn-lg"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Watch a demo run</a>
+          </div>
+          <p class="hero-note">The demo runs in your browser on sample data. No signup, no key, no requests to any site.</p>
+          <div class="gate" aria-label="Every live scan requires">
+            <span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-flag"/></svg>Exact targets only</span>
+            <span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-shield"/></svg>Ownership proof per host</span>
+            <span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-key"/></svg>Your own model keys</span>
+          </div>
         </div>
-        <div class="step">
-          <div class="step-num">02</div>
-          <h3>Confirm authorization</h3>
-          <p>Type the authorization phrase before any run. Worker-backed execution adds a one-time <code>/.well-known</code> proof-of-control step.</p>
+
+        <figure class="plat" aria-labelledby="plat-caption">
+          <div class="plat-bar"><span><b>Scope survey</b> · VibeAgent · standard depth</span><span>Illustrative example</span></div>
+          <svg viewBox="0 0 640 400" role="img" aria-label="Diagram: the declared host my-app.vercel.app is drawn as a staked parcel. The agent's route traverse visits five paths inside it and flags two findings. The undeclared host api.my-app.vercel.app sits outside the boundary and is never requested.">
+            <defs>
+              <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch-line" x1="0" y1="0" x2="0" y2="8"/></pattern>
+            </defs>
+            <g class="grid" aria-hidden="true">
+              <line x1="0" y1="80" x2="640" y2="80"/><line x1="0" y1="160" x2="640" y2="160"/><line x1="0" y1="240" x2="640" y2="240"/><line x1="0" y1="320" x2="640" y2="320"/>
+              <line x1="80" y1="0" x2="80" y2="400"/><line x1="160" y1="0" x2="160" y2="400"/><line x1="240" y1="0" x2="240" y2="400"/><line x1="320" y1="0" x2="320" y2="400"/><line x1="400" y1="0" x2="400" y2="400"/><line x1="480" y1="0" x2="480" y2="400"/><line x1="560" y1="0" x2="560" y2="400"/>
+            </g>
+            <!-- outside, undeclared -->
+            <path class="outside" d="M486 252 L620 236 L626 372 L498 380 Z"/>
+            <text class="t" x="508" y="300">api.my-app</text>
+            <text class="t" x="508" y="316">.vercel.app</text>
+            <text class="t-small" x="508" y="340">NOT DECLARED</text>
+            <text class="t-small" x="508" y="355">NEVER REQUESTED</text>
+            <path class="blocked" d="M392 248 L476 290"/>
+            <g transform="translate(470 286)"><line class="xmark" x1="-6" y1="-6" x2="6" y2="6"/><line class="xmark" x1="6" y1="-6" x2="-6" y2="6"/></g>
+
+            <!-- the parcel -->
+            <path class="parcel" d="M44 66 L452 40 L470 330 L58 362 Z"/>
+            <g aria-hidden="true">
+              <rect class="stake" x="39" y="61" width="10" height="10"/><path class="pennant" d="M44 61 V36 h18 l-5 6 5 6 h-18"/>
+              <rect class="stake" x="447" y="35" width="10" height="10"/><path class="pennant" d="M452 35 V10 h18 l-5 6 5 6 h-18"/>
+              <rect class="stake" x="465" y="325" width="10" height="10"/>
+              <rect class="stake" x="53" y="357" width="10" height="10"/>
+            </g>
+            <text class="t-strong" x="76" y="96">my-app.vercel.app</text>
+            <path d="M77 109 l3.5 3.5 6.5 -7" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <text class="t-ok" x="93" y="114">DECLARED · OWNERSHIP VERIFIED</text>
+
+            <!-- traverse -->
+            <polyline class="traverse" points="110,168 228,150 336,196 286,272 152,290"/>
+            <g>
+              <circle class="station" cx="110" cy="168" r="6"/><text class="t" x="96" y="194">/</text>
+              <circle class="station" cx="228" cy="150" r="6"/><text class="t" x="196" y="138">/api/health</text>
+              <circle class="station" cx="336" cy="196" r="6"/><text class="t" x="350" y="200">/api/me</text>
+              <circle class="station" cx="286" cy="272" r="6"/><text class="t" x="300" y="290">/dashboard</text>
+              <circle class="station" cx="152" cy="290" r="6"/><text class="t" x="122" y="318">/.env</text>
+            </g>
+            <!-- findings -->
+            <g class="pin pin-1"><path class="pin-high" d="M110 164 c0 -12 -13 -14 -13 -24 a13 13 0 0 1 26 0 c0 10 -13 12 -13 24z"/><text class="pin-num" x="106" y="145">1</text></g>
+            <g class="pin pin-2"><path class="pin-med" d="M336 192 c0 -12 -13 -14 -13 -24 a13 13 0 0 1 26 0 c0 10 -13 12 -13 24z"/><text class="pin-num" x="332" y="173">2</text></g>
+          </svg>
+          <figcaption class="plat-legend" id="plat-caption">
+            <div><span class="sev sev-high">1 · high</span><b>Missing security header: content-security-policy</b><code>vibe_headers · reproduced</code></div>
+            <div><span class="sev sev-medium">2 · medium</span><b>Private route served with a public Cache-Control</b><code>cache_audit · observed</code></div>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="how-title">One run, from boundary to report</h2>
+          <p class="lede">No documents to upload. You stake out exact targets and prove you control them, and the agent works only inside that line.</p>
         </div>
-        <div class="step">
-          <div class="step-num">03</div>
-          <h3>Choose the right agent</h3>
-          <p><strong>VibeAgent</strong> discovers and maps. <strong>BreakAgent</strong> validates suspected weaknesses with a narrower evidence-focused tool policy.</p>
+        <ol class="steps">
+          <li><div class="stn" aria-hidden="true">1</div><h3>Declare exact targets</h3><p>Hosts and URLs, one per line. Enterprise adds IP ranges. A hostname never implies its siblings or subdomains, so list every one.</p></li>
+          <li><div class="stn" aria-hidden="true">2</div><h3>Prove ownership</h3><p>Publish a signed, host-bound token at <code>/.well-known/vibeagent-verification.txt</code>. Every hosted live scan requires it; your own deployment can pre-approve hosts instead.</p></li>
+          <li><div class="stn" aria-hidden="true">3</div><h3>Investigate</h3><p>Baseline probes run first. Then the model picks in-scope tools round by round, within the fixed tool, round and retest budget of the depth you chose.</p></li>
+          <li><div class="stn" aria-hidden="true">4</div><h3>Reproduce and report</h3><p>Material findings are re-run before synthesis. Each one carries severity, validation status, CWE/OWASP mapping, evidence and a fix.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="agents" aria-labelledby="agents-title" style="padding-top:0">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="agents-title">Two agents. Local or worker-backed tools. One evidence model.</h2>
+          <p class="lede">Both agents share the same scope enforcement, live thread, findings schema and reports. They differ in which tools they're allowed to use.</p>
         </div>
-        <div class="step">
-          <div class="step-num">04</div>
-          <h3>Get the report</h3>
-          <p>Structured findings with validation status, CWE/OWASP mapping and remediation, plus JSON and SARIF 2.1.0 exports.</p>
+        <div class="agents">
+          <div class="agent">
+            <div class="agent-name"><h3>VibeAgent</h3><span>discover</span></div>
+            <p>Maps the cloud edge, routes, APIs, schemas, headers, sessions, authorization boundaries and exposed configuration, then follows the evidence it finds.</p>
+            <div class="tools" aria-label="VibeAgent tools">
+              <span class="tag mono">cloud_scout</span><span class="tag mono">ash</span><span class="tag mono">spider</span><span class="tag mono">openapi_scout</span><span class="tag mono">api_finder</span><span class="tag mono">nextjs_rsc_audit</span><span class="tag mono">vibe_headers</span><span class="tag mono">corscan</span><span class="tag mono">ghost</span><span class="tag mono">senoria</span><span class="tag mono">+6</span>
+            </div>
+          </div>
+          <div class="agent">
+            <div class="agent-name"><h3>BreakAgent</h3><span>validate</span></div>
+            <p>Re-checks suspected weaknesses under a narrower, evidence-focused policy and labels each result confirmed or unconfirmed. It never runs stress tests.</p>
+            <div class="tools" aria-label="BreakAgent tools">
+              <span class="tag mono">vibe_headers</span><span class="tag mono">corscan</span><span class="tag mono">phantom</span><span class="tag mono">leep</span><span class="tag mono">env_probe</span><span class="tag mono">cache_audit</span><span class="tag mono">redirect</span><span class="tag mono">api_check</span><span class="tag mono">+6</span>
+            </div>
+          </div>
+          <div class="backends">
+            <div><b><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-scan"/></svg>Portable</b><p>Bounded audit tools run inside VibeAgent on serverless, with a live event stream and per-job request context.</p></div>
+            <div><b><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-server"/></svg>VibeHacking worker-tools</b><p>The agent stays in control while compatible tools run on a persistent worker, behind exact-host allowlists on both sides.</p></div>
+            <div><b><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-doc"/></svg>Workspace</b><p>Review persisted runs, aggregate findings and download reports in <a href="/app">the workspace</a>.</p></div>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="platform">
-    <div class="container">
-      <div class="section-label">Platform</div>
-      <h2 class="section-title">Two agents. Local or worker-backed tools. One evidence model.</h2>
-      <p class="section-desc">VibeAgent keeps the autonomous reasoning loop in the standalone product. When worker-tools is enabled, only bounded audit tools execute on the persistent VibeHacking runtime.</p>
-      <div class="steps">
-        <div class="step">
-          <div class="step-num">AGENT 01</div>
-          <h3>VibeAgent · Discover</h3>
-          <p>Maps cloud edge, routes, APIs, schemas, headers, sessions, auth boundaries and exposed configuration, then follows evidence dynamically.</p>
+    <section aria-labelledby="report-title" style="padding-top:0">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="report-title">Findings you can check yourself</h2>
+          <p class="lede">Every finding names the tool that produced it, the exact URL, the evidence line and whether it was reproduced, so you can confirm it before you act on it.</p>
         </div>
-        <div class="step">
-          <div class="step-num">AGENT 02</div>
-          <h3>BreakAgent · Validate</h3>
-          <p>Uses a narrower validation policy to re-check suspected weaknesses and label confirmed vs unconfirmed results without broad discovery noise.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">BACKEND 01</div>
-          <h3>Portable</h3>
-          <p>Serverless-friendly audit tools run directly in VibeAgent with bounded behavior, live SSE events and per-job request context.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">BACKEND 02</div>
-          <h3>VibeHacking worker-tools</h3>
-          <p>The standalone agent stays in control while compatible defensive tools execute remotely behind dual exact-host allowlists and ownership verification.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">EVIDENCE</div>
-          <h3>Canonical findings</h3>
-          <p>Findings carry severity, validation status, affected URL, evidence, remediation, CWE and OWASP metadata in one shared schema.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">WORKSPACE</div>
-          <h3>Runs · Findings · Reports</h3>
-          <p>Open <code>/app</code> to review persisted runs, aggregate findings, reopen threads and download JSON or SARIF reports.</p>
+        <div class="report-grid">
+          <article class="finding" aria-label="Sample finding">
+            <div class="finding-top"><span class="sev sev-high"><svg aria-hidden="true"><use href="/assets/icons.svg#i-pin"/></svg>high</span><span class="tag">reproduced</span><span class="tag mono">VA-3F9A12C07B1E</span></div>
+            <h3>Missing security header: content-security-policy</h3>
+            <dl>
+              <dt>Location</dt><dd class="mono">https://my-app.vercel.app/</dd>
+              <dt>Evidence</dt><dd><div class="evidence">MISSING: content-security-policy</div></dd>
+              <dt>Mapping</dt><dd>CWE-693 · A05:2021 Security Misconfiguration</dd>
+              <dt>Fix</dt><dd>Set the missing header with an application-appropriate policy and verify it on the affected route.</dd>
+            </dl>
+            <p class="synthetic">Synthetic example. Host and identifiers are illustrative.</p>
+          </article>
+          <div>
+            <pre class="json" aria-label="The same finding in the JSON report"><span class="s">{</span>
+  <span class="k">"id"</span>: <span class="s">"VA-3F9A12C07B1E"</span>,
+  <span class="k">"severity"</span>: <span class="s">"high"</span>,
+  <span class="k">"validation_status"</span>: <span class="s">"reproduced"</span>,
+  <span class="k">"tool"</span>: <span class="s">"vibe_headers"</span>,
+  <span class="k">"location"</span>: <span class="s">"https://my-app.vercel.app/"</span>,
+  <span class="k">"cwe"</span>: <span class="s">"CWE-693"</span>,
+  <span class="k">"retested"</span>: <span class="n">true</span>
+<span class="s">}</span></pre>
+            <div class="formats"><span class="tag">JSON report</span><span class="tag">SARIF 2.1.0</span><span class="tag">Live event thread</span></div>
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <section id="pricing">
-    <div class="container">
-      <div class="section-label">Pricing</div>
-      <h2 class="section-title">Two tiers. Same golden rule.</h2>
-      <p class="section-desc">Only test what you own or are explicitly authorized to test.</p>
-      <div class="tiers">
-        <div class="tier featured">
-          <div class="tier-badge">Popular</div>
-          <h3>Hobby</h3>
-          <div class="tier-price">$50 <span>/ scan</span></div>
-          <p class="tier-desc">For indie builders, friends, and side projects.</p>
-          <ul>
-            <li>Exact target URLs only</li>
-            <li>Exact Vercel app hostnames allowed</li>
-            <li>VibeAgent + BreakAgent modes</li>
-            <li>Portable autonomous execution</li>
-            <li>Expanded bounded audit toolset</li>
-            <li>Structured JSON + SARIF reports</li>
-          </ul>
-          <a href="/scan" class="btn btn-primary">Start Hobby scan</a>
+    <section class="rules" id="scope" aria-labelledby="rules-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="rules-title">The boundary rules</h2>
+          <p class="lede">These are enforced in code on every request the agent makes, not just stated in policy.</p>
         </div>
-        <div class="tier">
-          <h3>Enterprise</h3>
-          <div class="tier-price">$200 <span>/ scan</span></div>
-          <p class="tier-desc">For companies and teams that need broader scope.</p>
-          <ul>
-            <li>Exact hosts, URLs &amp; IP ranges</li>
-            <li>Company name + contacts</li>
-            <li>Higher concurrency</li>
-            <li>Emergency stop contact</li>
-            <li>Optional approved worker-tools backend</li>
-            <li>Exact-host ownership verification</li>
-          </ul>
-          <a href="/scan" class="btn btn-ghost">Start Enterprise scan</a>
+        <ol>
+          <li><b>No expansion</b><span>Scope never grows beyond the declared hostnames. Subdomains must be listed separately.</span></li>
+          <li><b>Proof before probes</b><span>Live scans require a current, host-bound proof at <code>/.well-known/vibeagent-verification.txt</code>.</span></li>
+          <li><b>No private networks</b><span>Each request resolves DNS first and refuses loopback, private, link-local and metadata addresses, and never follows redirects.</span></li>
+          <li><b>Two allowlists for workers</b><span>Worker-tools requires the exact host on both the VibeAgent and VibeHacking allowlists.</span></li>
+          <li><b>No secrets in the page</b><span>Invite codes are checked server-side only. Cross-origin scan and report access is blocked.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="pricing" aria-labelledby="pricing-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="pricing-title">Two tiers. Same boundary.</h2>
+          <p class="lede">Only test what you own or are explicitly authorized to test.</p>
+        </div>
+        <div class="table-wrap" style="border:0;background:none">
+          <table class="price-table">
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Capability</span></th>
+                <th scope="col"><div class="tier">Hobby</div><div class="price">$50 <small>/ scan</small></div><div class="who">Indie builders and side projects</div></th>
+                <th scope="col"><div class="tier">Enterprise</div><div class="price">$200 <small>/ scan</small></div><div class="who">Companies that need broader scope</div></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">Targets</th><td>Exact target URLs only. Exact Vercel app hostnames allowed</td><td>Exact hosts, URLs &amp; IP ranges</td></tr>
+              <tr><th scope="row">Agents</th><td>VibeAgent + BreakAgent</td><td>VibeAgent + BreakAgent</td></tr>
+              <tr><th scope="row">Depth</th><td>Quick, Standard</td><td>Quick, Standard, Deep</td></tr>
+              <tr><th scope="row">Authorized stress checks</th><td><span class="dash">With a private invite</span></td><td>Platform-capped or org-managed</td></tr>
+              <tr><th scope="row">Execution</th><td>Portable autonomous execution</td><td>Portable, plus optional approved worker-tools</td></tr>
+              <tr><th scope="row">Contacts</th><td><span class="dash">—</span></td><td>Company name, contact and emergency stop contact</td></tr>
+              <tr><th scope="row">Reports</th><td>Structured JSON + SARIF</td><td>Structured JSON + SARIF</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><td></td><td><a href="/scan" class="btn btn-primary btn-block">Start a Hobby scan</a></td><td><a href="/scan" class="btn btn-block">Start an Enterprise scan</a></td></tr>
+            </tfoot>
+          </table>
         </div>
       </div>
+    </section>
 
-      <div class="scope-box" id="scope">
-        <h3>Scope rules (non-negotiable)</h3>
-        <p>VibeAgent never expands beyond the targets you type in.</p>
-        <ul>
-          <li>Portable scope never expands beyond the declared hostname; subdomains must be listed separately</li>
-          <li>Worker-tools requires exact server allowlists on both VibeAgent and VibeHacking</li>
-          <li>Worker-backed targets require a one-time <code>/.well-known/vibeagent-verification.txt</code> proof</li>
-          <li>Private invite codes are validated only on the server; no access secret is embedded in the site</li>
-          <li>Cross-origin scan and report access is blocked at the API boundary</li>
-        </ul>
-      </div>
-
-      <div class="waitlist">
-        <div style="flex:1;min-width:200px">
-          <label for="wl-email">Join the waitlist</label>
-          <input id="wl-email" type="email" placeholder="you@email.com" />
+    <section class="selfhost" aria-labelledby="selfhost-title">
+      <div class="wrap selfhost-inner">
+        <div>
+          <h2 id="selfhost-title">Run your own copy</h2>
+          <p>Deploy VibeAgent to a Vercel project you control, with your own model keys, storage and access tokens. Nothing is shared with this deployment.</p>
         </div>
-        <button class="btn btn-primary" id="wl-btn" type="button">Notify me</button>
-        <p id="wl-msg" style="width:100%;font-size:0.85rem;color:var(--text-muted)"></p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a href="/deploy" class="btn btn-lg">Self-host guide</a>
+          <a href="/settings" class="btn btn-lg btn-quiet"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-key"/></svg>Manage keys</a>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
-  <section class="cta-band">
-    <div class="container">
-      <h2>Ready to test what you own?</h2>
-      <p>Open the authorization form and declare your exact targets.</p>
-      <a href="/scan" class="btn btn-primary">Start a scan</a>
-    </div>
-  </section>
-
-  <footer>
-    <div class="container footer-inner">
-      <div>© 2026 VibeAgent · Built on VibeHacking tools</div>
-      <div>Authorized testing only. Exact targets. No exceptions.</div>
+  <footer class="foot">
+    <div class="foot-inner">
+      <span>© 2026 VibeAgent · Built on VibeHacking tools</span>
+      <span>Authorized testing only. Exact targets. No exceptions.</span>
     </div>
   </footer>
-
-  <script>
-    document.getElementById('wl-btn').onclick = async () => {
-      const email = document.getElementById('wl-email').value.trim();
-      const msg = document.getElementById('wl-msg');
-      if (!email || !email.includes('@')) {
-        msg.textContent = 'Enter a valid email.';
-        return;
-      }
-      try {
-        const res = await fetch('/api/waitlist', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, tier: 'hobby' }),
-        });
-        const data = await res.json();
-        msg.textContent = data.message || data.error || (data.ok ? "You're on the list." : 'Something went wrong.');
-        if (data.ok) {
-          document.getElementById('wl-email').value = '';
-        }
-      } catch {
-        msg.textContent = 'Could not reach the waitlist service. Try again shortly.';
-      }
-    };
-  </script>
 </body>
 </html>
