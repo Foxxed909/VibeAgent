@@ -23,39 +23,16 @@
     <p id="msg">That address doesn't exist. <a href="/">Go to the home page</a>.</p>
   </main>
   <script>
-    (async () => {
-      // Owner-only shortcut: /code:<code>%Foxxed909%Unlocked%<label>
-      // The code is checked on the server; nothing here grants access.
-      let path = location.pathname.slice(1);
-      try { path = decodeURIComponent(path); } catch { /* keep raw, e.g. "%Fo" */ }
-      if (!/^code:/i.test(path)) return;
-      // Remove the code from the address bar right away.
-      history.replaceState({}, "", "/builder");
-      document.title = "Unlocking — VibeAgent";
-      const title = document.getElementById("title");
-      const msg = document.getElementById("msg");
-      title.textContent = "Unlocking…";
-      msg.textContent = "";
-      const marker = "%Foxxed909%Unlocked%";
-      const rest = path.slice(5);
-      const at = rest.indexOf(marker);
-      const code = at >= 0 ? rest.slice(0, at) : rest;
-      const label = at >= 0 ? rest.slice(at + marker.length) : "";
-      try {
-        const res = await fetch("/api/builder", {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({action: "unlock", code, label}),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (res.ok && body.unlocked) { location.replace("/builder"); return; }
-        title.textContent = "Not unlocked";
-        msg.textContent = body.error || "That code was not accepted.";
-      } catch {
-        title.textContent = "Not unlocked";
-        msg.textContent = "Couldn't reach the server. Try again.";
-      }
-    })();
+    // The old /code:… path put the builder code in the request path, where
+    // server and edge logs keep it. It no longer unlocks anything: scrub it
+    // from the address bar and point to /#code:, which never leaves the browser.
+    if (/^\/code(:|%3a)/i.test(location.pathname)) {
+      history.replaceState({}, "", "/signin");
+      document.getElementById("title").textContent = "Use the # link";
+      document.getElementById("msg").textContent =
+        "Builder links must start with /#code: so the code stays in your browser. " +
+        "This code was sent to the server in the address, so rotate it.";
+    }
   </script>
 </body>
 </html>

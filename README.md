@@ -21,9 +21,11 @@ https://vibe-agent-six.vercel.app/#code:<your code>%Foxxed909%Unlocked%<your nam
 
 Keep the `#`. Without it, Vercel rejects the `%` signs as malformed URL escapes before the page loads. Text after `#` never leaves the browser.
 
-Nothing needs to be set in Vercel. Only the SHA-256 of the owner's code is in the repo (`DEFAULT_CODE_SHA256` in `agent/builder.py`). The code is long and random, so the hash can't be reversed or guessed. The browser keeps the code in an HttpOnly cookie for 30 days and the server re-checks it on every request. The code is removed from the address bar right away. You can also paste the code on `/builder`.
+On the owner's own Vercel project nothing needs to be set: only the SHA-256 of the owner's code is in the repo (`DEFAULT_CODE_SHA256` in `agent/builder.py`), and it applies only when `VERCEL_PROJECT_PRODUCTION_URL` is one of `OWNER_HOSTS`. Forks and "Deploy to Vercel" clones have builder mode **off** until they set their own `VIBE_AGENT_BUILDER_CODE_SHA256` (or a `VIBE_AGENT_BUILDER_CODE` of at least 24 characters), so a self-hosted copy never accepts the original owner's code. The code is removed from the address bar right away. You can also paste the code on `/builder`.
 
-To rotate the code, replace `DEFAULT_CODE_SHA256` with the SHA-256 of a new one; every old session stops working. `VIBE_AGENT_BUILDER_DISABLED=1` turns builder mode off.
+The browser keeps an HttpOnly cookie for 30 days, and the server checks its expiry on every request (it can't be extended by editing it). Set `VIBE_AGENT_BUILDER_SESSION_SECRET` (32+ characters) and the cookie no longer contains the code at all; changing that secret ends every builder session. Without it there is no server secret to sign with, so the cookie carries the code and only rotating the code revokes it.
+
+To rotate the code, replace `DEFAULT_CODE_SHA256` (or your env value) with the SHA-256 of a new one; every old session stops working. `VIBE_AGENT_BUILDER_DISABLED=1` turns builder mode off. Only use the `/#code:` link: the old `/code:` path (no `#`) sent the code to the server's logs and no longer unlocks anything.
 
 **What it unlocks:** no invite code and no keys in the browser (it uses the deployment's own keys, or Vercel AI Gateway with no key at all), a `max` depth (24 rounds / 120 tool calls), enterprise tier, stress up to ×50, any model ID, automatic ownership for your own sites (`OWNER_HOSTS` in `agent/builder.py`; the verify panel only appears for other sites), challenge-file ownership for other sites without Redis, and live runs without Redis (the report stays in the tab).
 
@@ -35,7 +37,7 @@ To rotate the code, replace `DEFAULT_CODE_SHA256` with the SHA-256 of a new one;
 
 Two ways in:
 
-- **Email link.** Enter an email, get a single-use link that expires in 15 minutes. The link opens `/signin`, which then confirms it with a POST, so email scanners that pre-fetch links can't use it up. Redis stores only SHA-256 hashes of link tokens and session IDs. The session cookie is HttpOnly, Secure, SameSite=Lax and lasts 30 days. Needs Upstash Redis plus `RESEND_API_KEY` and `VIBE_AGENT_EMAIL_FROM` (a sender on a domain verified in Resend). Set `VIBE_AGENT_PUBLIC_URL` to pin the link's host.
+- **Email link.** Enter an email, get a single-use link that expires in 15 minutes. The link opens `/signin`, which then confirms it with a POST, so email scanners that pre-fetch links can't use it up. Redis stores only SHA-256 hashes of link tokens and session IDs. The session cookie is HttpOnly, Secure, SameSite=Lax and lasts 30 days. Needs Upstash Redis plus `RESEND_API_KEY` and `VIBE_AGENT_EMAIL_FROM` (a sender on a domain verified in Resend). Links point at `VIBE_AGENT_PUBLIC_URL`, else the Vercel production domain; the request's Host header is never used (it would let anyone send a real sign-in link that points elsewhere).
 - **Builder code.** The owner console unlock described above.
 
 Google and enterprise SSO are shown as "Soon" and are not wired up. A signed-in email account identifies the user; it does not yet grant scan access or scope runs to that user.

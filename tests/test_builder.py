@@ -15,7 +15,7 @@ from api import builder as builder_api
 from api import stream as stream_api
 from api import verify_target as verify_api
 
-CODE = "owner-secret-code-123"
+CODE = "owner-secret-code-123-long-enough"
 ENV = {"VIBE_AGENT_BUILDER_CODE": CODE, "VIBE_AGENT_RATE_LIMIT_ENABLED": "0"}
 
 
@@ -53,12 +53,23 @@ class BuilderCodeTests(unittest.TestCase):
         with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_CODE_SHA256": digest}, clear=True):
             self.assertTrue(builder.check_code(CODE))
 
-    def test_committed_hash_is_default_and_can_be_disabled(self):
-        with patch.dict(os.environ, {}, clear=True):
+    def test_committed_hash_only_applies_on_the_owner_project(self):
+        owner = {"VERCEL_PROJECT_PRODUCTION_URL": "vibe-agent-six.vercel.app"}
+        with patch.dict(os.environ, owner, clear=True):
             self.assertTrue(builder.is_configured())
             self.assertFalse(builder.check_code(CODE))
             self.assertFalse(builder.check_code("short"))
-        with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_DISABLED": "1"}, clear=True):
+        with patch.dict(os.environ, {**owner, "VIBE_AGENT_BUILDER_DISABLED": "1"}, clear=True):
+            self.assertFalse(builder.is_configured())
+
+    def test_forks_and_self_hosts_do_not_accept_the_owner_code(self):
+        # A "Deploy to Vercel" clone gets its own production domain.
+        for env in ({}, {"VERCEL_PROJECT_PRODUCTION_URL": "someone-else.vercel.app"}):
+            with patch.dict(os.environ, env, clear=True):
+                self.assertFalse(builder.is_configured())
+
+    def test_short_env_code_is_ignored(self):
+        with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_CODE": "only-twenty-chars-xx"}, clear=True):
             self.assertFalse(builder.is_configured())
 
     def test_committed_hash_is_a_real_sha256(self):
@@ -76,8 +87,33 @@ class BuilderCodeTests(unittest.TestCase):
             self.assertEqual(session["label"], "me")
             self.assertIsNone(builder.session_from_headers(_cookie_header("wrong-code-but-long")))
             self.assertIsNone(builder.session_from_headers({"Cookie": "va_builder=%%%"}))
-        with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_CODE": "a-different-code-456"}, clear=True):
+        with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_CODE": "a-different-code-456-also-long-enough"}, clear=True):
             self.assertIsNone(builder.session_from_headers(_cookie_header()))
+
+    def test_expired_or_tampered_cookie_is_refused(self):
+        with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_CODE": CODE}, clear=True):
+            past = builder._session_value(CODE, now=0)
+            self.assertIsNone(builder.session_from_headers({"Cookie": f"va_builder={past}"}))
+            prefix, code_b64, exp, mac = builder._session_value(CODE).split(".")
+            later = ".".join([prefix, code_b64, str(int(exp) + 10**8), mac])
+            self.assertIsNone(builder.session_from_headers({"Cookie": f"va_builder={later}"}))
+
+    def test_secret_signed_cookie_never_contains_the_code(self):
+        env = {"VIBE_AGENT_BUILDER_CODE": CODE, "VIBE_AGENT_BUILDER_SESSION_SECRET": "s" * 40}
+        with patch.dict(os.environ, env, clear=True):
+            header = _cookie_header()
+            self.assertNotIn(builder._b64(CODE.encode()), header["Cookie"])
+            session = builder.session_from_headers(header)
+            self.assertTrue(session["code"].startswith("derived:"))
+            proof = builder.issue_proof(session["code"], "other.example")
+            self.assertTrue(builder.proof_valid(session["code"], "https://other.example", proof))
+        with patch.dict(os.environ, {**env, "VIBE_AGENT_BUILDER_SESSION_SECRET": "t" * 40}, clear=True):
+            self.assertIsNone(builder.session_from_headers(header))  # secret rotated
+        with patch.dict(os.environ, {**env, "VIBE_AGENT_BUILDER_CODE": "z" * 30}, clear=True):
+            self.assertIsNone(builder.session_from_headers(header))  # code rotated
+
+    def test_non_ascii_proof_does_not_crash(self):
+        self.assertFalse(builder.proof_valid(CODE, "https://other.example", "vab.\u00ff.\u00ff"))
 
     def test_cookies_are_httponly_secure_strict(self):
         for cookie in builder.session_cookies(CODE, "me"):

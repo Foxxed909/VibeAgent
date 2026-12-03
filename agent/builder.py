@@ -1,13 +1,14 @@
 """Builder mode: the deployment owner's unlocked console.
 
-Unlocked by visiting ``/code:<code>%Foxxed909%Unlocked%<name>``. Nothing has to
-be configured on Vercel: only the SHA-256 of the owner's code is committed
-(``DEFAULT_CODE_SHA256``). The code is long and random, so the public hash
-cannot be reversed or guessed. ``VIBE_AGENT_BUILDER_CODE_SHA256`` or
-``VIBE_AGENT_BUILDER_CODE`` in the environment override it, if ever wanted.
+Unlocked by visiting ``/#code:<code>%Foxxed909%Unlocked%<name>``. The SHA-256
+of the owner's code is committed (``DEFAULT_CODE_SHA256``), but it only applies
+on the owner's own Vercel project (see ``is_owner_deployment``); any other
+deployment has builder mode off until it sets ``VIBE_AGENT_BUILDER_CODE_SHA256``
+or ``VIBE_AGENT_BUILDER_CODE`` itself.
 
-Because no server secret exists, the session cookie carries the code itself
-(HttpOnly, Secure, SameSite=Strict) and is re-checked on every request.
+The session cookie (HttpOnly, Secure, SameSite=Strict) carries a server-checked
+expiry. With ``VIBE_AGENT_BUILDER_SESSION_SECRET`` set it does not contain the
+code at all; without it, it does (there is no other server secret to sign with).
 Ownership challenges and proofs for builder runs are signed with a key derived
 from that code, so they work without Redis or a verification secret.
 
@@ -47,11 +48,30 @@ LABEL_COOKIE = "va_builder_name"
 SESSION_TTL = int(os.environ.get("VIBE_AGENT_BUILDER_SESSION_TTL") or str(30 * 24 * 3600))
 PROOF_TTL = 7 * 24 * 3600
 MIN_CODE_LENGTH = 12
+# A plain code set in the environment is guessable if short, and the unlock
+# rate limit is off without Redis, so require real length there.
+ENV_MIN_CODE_LENGTH = 24
+SESSION_SECRET_ENV = "VIBE_AGENT_BUILDER_SESSION_SECRET"
 CUSTOM_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,159}$")
 URL_MARKER = "%Foxxed909%Unlocked%"
 VERIFY_PATH = "/.well-known/vibeagent-verification.txt"
 
 _ACTIVE: ContextVar[str] = ContextVar("vibeagent_builder_code", default="")
+
+
+def is_owner_deployment() -> bool:
+    """True only on the repository owner's own Vercel project.
+
+    Vercel exposes the project's production domain to every deployment of that
+    project (production and preview). A fork or a "Deploy to Vercel" clone gets
+    its own domain, so the committed owner hash never applies there: otherwise
+    every self-hosted copy would accept the original owner's code and let it
+    spend that deployment's model keys.
+    """
+    host = (os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or "").strip().lower().rstrip("/.")
+    if "://" in host:
+        host = urlsplit(host).hostname or ""
+    return bool(host) and host in OWNER_HOSTS
 
 
 def _expected_digest() -> str:
@@ -61,9 +81,9 @@ def _expected_digest() -> str:
     if re.fullmatch(r"[0-9a-f]{64}", digest):
         return digest
     plain = (os.environ.get("VIBE_AGENT_BUILDER_CODE") or "").strip()
-    if len(plain) >= MIN_CODE_LENGTH:
+    if len(plain) >= ENV_MIN_CODE_LENGTH:
         return hashlib.sha256(plain.encode("utf-8")).hexdigest()
-    return DEFAULT_CODE_SHA256
+    return DEFAULT_CODE_SHA256 if is_owner_deployment() else ""
 
 
 def is_configured() -> bool:
@@ -91,6 +111,11 @@ def check_code(raw: Optional[str]) -> bool:
     return hmac.compare_digest(supplied, expected)
 
 
+def _same(a: str, b: str) -> bool:
+    """Constant-time string compare that doesn't raise on non-ASCII input."""
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
+
+
 def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
 
@@ -108,17 +133,88 @@ def _cookies(headers) -> SimpleCookie:
     return jar
 
 
+def _session_secret() -> bytes:
+    value = (os.environ.get(SESSION_SECRET_ENV) or "").strip()
+    return value.encode("utf-8") if len(value) >= 32 else b""
+
+
+def _derived_key(secret: bytes) -> str:
+    """Signing material for proofs when the cookie doesn't carry the code."""
+    mac = hmac.new(secret, ("builder-key|" + _expected_digest()).encode("utf-8"), hashlib.sha256)
+    return "derived:" + mac.hexdigest()
+
+
+def _code_mac(code: str, message: str) -> str:
+    key = hashlib.sha256(("vibeagent-builder-session|" + code).encode("utf-8")).digest()
+    return _b64(hmac.new(key, message.encode("utf-8"), hashlib.sha256).digest())
+
+
+def _session_value(code: str, now: Optional[float] = None) -> str:
+    """Cookie value with a server-checked expiry.
+
+    With ``VIBE_AGENT_BUILDER_SESSION_SECRET`` set, the cookie is a signed
+    expiry only: it never contains the code, so a stolen cookie stops working
+    when it expires and can be revoked by changing that secret. Without one
+    there is nothing secret on the server to sign with, so the cookie still
+    carries the code, but the expiry is bound to it and checked here, not just
+    left to the browser's Max-Age.
+    """
+    exp = int((now if now is not None else time.time()) + SESSION_TTL)
+    secret = _session_secret()
+    if secret:
+        body = _b64(json.dumps({"exp": exp, "d": _expected_digest()[:16]}, separators=(",", ":")).encode())
+        sig = _b64(hmac.new(secret, ("session|" + body).encode("utf-8"), hashlib.sha256).digest())
+        return "s1." + body + "." + sig
+    code = extract_code(code)
+    body = _b64(code.encode("utf-8")) + "." + str(exp)
+    return "c1." + body + "." + _code_mac(code, body)
+
+
+def _session_key(value: str) -> Optional[str]:
+    """Return the proof-signing key for a valid, unexpired cookie value."""
+    now = time.time()
+    parts = value.split(".")
+    if parts[0] == "s1" and len(parts) == 3:
+        secret = _session_secret()
+        if not secret or not _expected_digest():
+            return None
+        expected = _b64(hmac.new(secret, ("session|" + parts[1]).encode("utf-8"), hashlib.sha256).digest())
+        if not _same(parts[2], expected):
+            return None
+        try:
+            payload = json.loads(_unb64(parts[1]))
+        except Exception:
+            return None
+        # Rotating the code (a new digest) also ends secret-signed sessions.
+        if payload.get("d") != _expected_digest()[:16] or int(payload.get("exp") or 0) < now:
+            return None
+        return _derived_key(secret)
+    if parts[0] == "c1" and len(parts) == 4:
+        try:
+            code = _unb64(parts[1]).decode("utf-8")
+            exp = int(parts[2])
+        except Exception:
+            return None
+        if exp < now or not check_code(code):
+            return None
+        if not _same(parts[3], _code_mac(code, parts[1] + "." + parts[2])):
+            return None
+        return extract_code(code)
+    return None
+
+
 def session_from_headers(headers) -> Optional[dict]:
-    """Return {"code", "label"} when the request carries a valid builder cookie."""
+    """Return {"code", "label"} when the request carries a valid builder cookie.
+
+    ``code`` is the key builder proofs are signed with: the code itself, or a
+    value derived from the session secret when one is configured.
+    """
     jar = _cookies(headers)
     morsel = jar.get(COOKIE_NAME)
-    if not morsel or not morsel.value or len(morsel.value) > 512:
+    if not morsel or not morsel.value or len(morsel.value) > 768:
         return None
-    try:
-        code = _unb64(morsel.value).decode("utf-8")
-    except Exception:
-        return None
-    if not check_code(code):
+    key = _session_key(morsel.value)
+    if not key:
         return None
     label_m = jar.get(LABEL_COOKIE)
     label = ""
@@ -127,7 +223,7 @@ def session_from_headers(headers) -> Optional[dict]:
             label = _unb64(label_m.value).decode("utf-8")[:40]
         except Exception:
             label = ""
-    return {"code": extract_code(code), "label": label}
+    return {"code": key, "label": label}
 
 
 def is_builder_request(handler) -> bool:
@@ -137,7 +233,7 @@ def is_builder_request(handler) -> bool:
 def session_cookies(code: str, label: str = "") -> list[str]:
     attrs = f"Path=/; Max-Age={SESSION_TTL}; Secure; SameSite=Strict"
     return [
-        f"{COOKIE_NAME}={_b64(extract_code(code).encode('utf-8'))}; {attrs}; HttpOnly",
+        f"{COOKIE_NAME}={_session_value(code)}; {attrs}; HttpOnly",
         f"{LABEL_COOKIE}={_b64((label or '')[:40].encode('utf-8'))}; {attrs}; HttpOnly",
     ]
 
@@ -190,7 +286,7 @@ def challenge_token(code: str, host: str) -> str:
 
 def issue_proof(code: str, host: str) -> str:
     body = _b64(json.dumps({"h": host, "exp": int(time.time()) + PROOF_TTL}, separators=(",", ":")).encode())
-    sig = _b64(hmac.new(_key(code), ("proof|" + body).encode("ascii"), hashlib.sha256).digest())
+    sig = _b64(hmac.new(_key(code), ("proof|" + body).encode("utf-8"), hashlib.sha256).digest())
     return "vab." + body + "." + sig
 
 
@@ -204,8 +300,8 @@ def proof_valid(code: str, target: str, proof: Optional[str]) -> bool:
     if not proof or not proof.startswith("vab.") or proof.count(".") != 2 or len(proof) > 512:
         return False
     _, body, sig = proof.split(".")
-    expected = _b64(hmac.new(_key(code), ("proof|" + body).encode("ascii"), hashlib.sha256).digest())
-    if not hmac.compare_digest(sig, expected):
+    expected = _b64(hmac.new(_key(code), ("proof|" + body).encode("utf-8"), hashlib.sha256).digest())
+    if not _same(sig, expected):
         return False
     try:
         payload = json.loads(_unb64(body))
@@ -242,7 +338,7 @@ def verify_action(code: str, target: str, action: str) -> dict:
         if response.status != 200:
             raise BuilderVerificationError(f"verification URL returned HTTP {response.status}")
         actual = response.body.decode("utf-8", errors="replace").strip()
-        if not hmac.compare_digest(actual, challenge_token(code, host)):
+        if not _same(actual, challenge_token(code, host)):
             raise BuilderVerificationError("verification token did not match")
         return {"host": host, "verified": True, "proof": issue_proof(code, host), "mode": "builder"}
     raise BuilderVerificationError("unsupported verification action")
@@ -292,6 +388,8 @@ def setup_status() -> dict:
         "on_vercel": on_vercel,
         "redis": redis,
         "verification": True,
+        "owner_deployment": is_owner_deployment(),
+        "builder_session_secret": bool(_session_secret()),
         "models": models,
         "default_model": (env.get("VIBEAGENT_MODEL") or "").strip() or None,
         "owner_approved_hosts": sorted(owner_hosts()),

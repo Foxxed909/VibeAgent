@@ -82,15 +82,24 @@ def normalize_email(raw: Any) -> str:
 
 
 def public_base_url(host_header: Optional[str]) -> str:
-    """Where sign-in links point. Prefer the configured URL over the Host header."""
+    """Where sign-in links point.
+
+    Never taken from the Host header of a public request: a host that doesn't
+    pin Host would let anyone send a victim a real sign-in link that points at
+    their own server and collect the token. Use the configured URL, then the
+    project's Vercel production domain. The Host header is only used for local
+    development (localhost / 127.0.0.1).
+    """
     configured = (os.environ.get("VIBE_AGENT_PUBLIC_URL") or "").strip().rstrip("/")
     if configured.startswith("https://") or configured.startswith("http://localhost"):
         return configured
+    production = (os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or "").strip().lower().rstrip("/")
+    if production and HOST_RE.fullmatch(production):
+        return f"https://{production}"
     host = (host_header or "").strip().lower()
-    if not host or not HOST_RE.fullmatch(host):
-        raise NotConfigured("set VIBE_AGENT_PUBLIC_URL so sign-in links point at this site")
-    scheme = "http" if host.startswith(("localhost", "127.0.0.1")) else "https"
-    return f"{scheme}://{host}"
+    if HOST_RE.fullmatch(host) and host.split(":", 1)[0] in {"localhost", "127.0.0.1"}:
+        return f"http://{host}"
+    raise NotConfigured("set VIBE_AGENT_PUBLIC_URL so sign-in links point at this site")
 
 
 # ---------------------------------------------------------------------------

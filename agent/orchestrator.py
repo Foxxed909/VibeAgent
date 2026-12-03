@@ -151,12 +151,7 @@ def _run_job_impl(
     provider_keys: Optional[Dict[str, str]] = None,
     should_cancel: Optional[Callable[[], bool]] = None,
 ) -> Dict[str, Any]:
-    # provider_keys are already set in context by run_job before this call.
-    # The parameter is kept here so the function is self-contained and callers
-    # (e.g. tests) can pass keys without going through run_job.
-    if provider_keys is not None:
-        set_provider_keys(provider_keys)
-
+    # provider_keys are set (and reset) in context by run_job, the only caller.
     auth = auth.validated()
     trial = is_valid_trial_code(auth.access_code)
     job_id = job_id or secrets.token_urlsafe(18)

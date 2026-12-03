@@ -53,6 +53,19 @@ def _canonical_host(host: str) -> str:
         raise NetworkSafetyError("invalid target hostname") from exc
 
 
+_NAT64_PREFIX = ipaddress.ip_network("64:ff9b::/96")
+
+
+def _translated_to_private(address) -> bool:
+    """NAT64 (64:ff9b::/96) counts as global, but on an IPv6-only network it
+    reaches the IPv4 address in its last 32 bits: 64:ff9b::a9fe:a9fe is the
+    cloud metadata service. Judge it by that embedded address instead."""
+    if address.version == 6 and address in _NAT64_PREFIX:
+        embedded = ipaddress.IPv4Address(int(address) & 0xFFFFFFFF)
+        return not embedded.is_global
+    return False
+
+
 def _resolved_addresses(host: str, port: int) -> tuple[str, ...]:
     try:
         literal = ipaddress.ip_address(host)
@@ -98,7 +111,7 @@ def validate_outbound_url(
                 address = ipaddress.ip_address(raw)
             except ValueError as exc:
                 raise NetworkSafetyError("target resolved to an invalid address") from exc
-            if not address.is_global:
+            if not address.is_global or _translated_to_private(address):
                 raise NetworkSafetyError("private, loopback, link-local, reserved, and metadata targets are blocked")
 
     return ValidatedURL(url=url, parsed=parsed, host=host, addresses=resolved)

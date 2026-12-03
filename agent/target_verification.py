@@ -258,7 +258,7 @@ def confirm_challenge(target: str) -> Dict[str, Any]:
         raise VerificationError("no active verification challenge for this host")
     expected = str(record.get("token") or "")
     actual = _fetch_verification(origin + VERIFY_PATH)
-    if not expected or not hmac.compare_digest(actual, expected):
+    if not expected or not hmac.compare_digest(actual.encode("utf-8"), expected.encode("utf-8")):
         raise VerificationError("verification token did not match")
     verified = {"host": host, "verified_at": int(time.time())}
     _write_state(_host_key("verified-host", host), verified, VERIFIED_TTL)

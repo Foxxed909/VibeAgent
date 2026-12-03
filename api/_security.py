@@ -56,6 +56,15 @@ def _header_token(handler, name: str) -> str:
     return ""
 
 
+def _tokens_match(supplied: str, expected: str) -> bool:
+    """Constant-time compare that can't raise.
+
+    ``hmac.compare_digest`` raises TypeError on non-ASCII ``str``, so a header
+    like ``X-VibeAgent-Token: \xff`` used to crash the handler with a 500.
+    """
+    return hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
+
+
 def _write_json_error(handler, code: int, message: str) -> None:
     payload = json.dumps({"ok": False, "error": message}).encode("utf-8")
     handler.send_response(code)
@@ -71,7 +80,7 @@ def require_operator_scan_access(handler) -> bool:
     """Require a strong deployment-owner token; invites cannot approve hosts."""
     expected = (os.environ.get("VIBE_AGENT_API_TOKEN") or "").strip()
     supplied = _header_token(handler, "X-VibeAgent-Token")
-    if len(expected) >= 32 and supplied and hmac.compare_digest(expected, supplied):
+    if len(expected) >= 32 and supplied and _tokens_match(supplied, expected):
         return True
     _write_json_error(
         handler,
@@ -93,7 +102,7 @@ def require_scan_access(handler, access_code: Optional[str]) -> bool:
     """Fail closed for paid/model-backed scans unless an operator configured access."""
     api_token = (os.environ.get("VIBE_AGENT_API_TOKEN") or "").strip()
     supplied = _header_token(handler, "X-VibeAgent-Token")
-    if api_token and supplied and hmac.compare_digest(supplied, api_token):
+    if api_token and supplied and _tokens_match(supplied, api_token):
         return True
 
     from agent.scope import is_valid_trial_code
@@ -119,7 +128,7 @@ def require_scan_access(handler, access_code: Optional[str]) -> bool:
 def require_workspace_access(handler) -> bool:
     expected = (os.environ.get("VIBE_AGENT_WORKSPACE_TOKEN") or "").strip()
     supplied = _header_token(handler, "X-VibeAgent-Workspace-Token")
-    if expected and supplied and hmac.compare_digest(supplied, expected):
+    if expected and supplied and _tokens_match(supplied, expected):
         return True
     _write_json_error(
         handler,
