@@ -42,6 +42,11 @@
       "source": "/",
       "destination": "/builder",
       "permanent": false
+    },
+    {
+      "source": "/signin",
+      "destination": "/builder",
+      "permanent": false
     }
   ]
 }

@@ -82,9 +82,13 @@
     <section class="sec unlock" id="locked" hidden>
       <div class="sec-head"><h2>Builder is locked</h2></div>
       <div class="sec-body">
-        <p class="hint" id="locked-msg">Sign in with your builder code to open the owner console.</p>
-        <p class="msg-error" id="unlock-error" role="alert" hidden></p>
-        <a class="btn btn-primary" id="unlock-btn" href="/signin"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-key"/></svg>Sign in with builder code</a>
+        <p class="hint" id="locked-msg">Enter your builder code to open the console.</p>
+        <form id="unlock-form" novalidate style="display:grid;gap:12px;margin-top:14px">
+          <label class="sr-only" for="unlock-code">Builder code</label>
+          <input class="input mono" id="unlock-code" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="off" placeholder="Builder code" required autofocus />
+          <p class="msg-error" id="unlock-error" role="alert" hidden></p>
+          <button class="btn btn-primary btn-lg btn-block" id="unlock-btn" type="submit"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-key"/></svg>Sign in</button>
+        </form>
       </div>
     </section>
 
@@ -243,7 +247,8 @@
       const {data} = await api("/api/builder");
       if (!data.unlocked) {
         $("console").hidden = true; $("locked").hidden = false;
-        if (data.configured === false) { $("locked-msg").textContent = "Builder mode is turned off on this deployment."; $("unlock-btn").hidden = true; }
+        if (data.configured === false) { $("locked-msg").textContent = "Builder mode is turned off on this deployment."; $("unlock-form").hidden = true; }
+        else $("unlock-code").focus();
         return;
       }
       setup = data.setup || {};
@@ -475,6 +480,27 @@
         const e = $("unlock-error"); e.textContent = data.error || "Code not accepted."; e.hidden = false;
       }
     }
+    $("unlock-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const err = $("unlock-error"); err.hidden = true;
+      let raw = $("unlock-code").value.trim();
+      if (!raw) { err.textContent = "Enter your builder code."; err.hidden = false; return; }
+      try { raw = decodeURIComponent(raw); } catch { /* keep raw */ }
+      if (/^code:/i.test(raw)) raw = raw.slice(5);
+      const marker = "%Foxxed909%Unlocked%";
+      const at = raw.indexOf(marker);
+      const code = at >= 0 ? raw.slice(0, at) : raw;
+      const label = at >= 0 ? raw.slice(at + marker.length) : "";
+      const btn = $("unlock-btn"); btn.disabled = true;
+      try {
+        const {res, data} = await api("/api/builder", {action: "unlock", code, label});
+        $("unlock-code").value = "";
+        if (res.ok && data.unlocked) { refresh(); return; }
+        err.textContent = data.error || "That code wasn't accepted."; err.hidden = false;
+      } catch {
+        err.textContent = "Couldn't reach the server. Try again."; err.hidden = false;
+      } finally { btn.disabled = false; }
+    });
     unlockFromHash().finally(refresh);
   </script>
 </body>
