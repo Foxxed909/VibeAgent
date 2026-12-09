@@ -129,6 +129,66 @@ def require_workspace_access(handler) -> bool:
     return False
 
 
+def confirmation_error(data: dict) -> Optional[str]:
+    """Live public scans must carry the explicit authorization statement.
+
+    The scan form has always required it; this makes the server require it
+    too, so API callers make the same declaration and it lands in the report.
+    """
+    from agent.scope import CONFIRM_PHRASE
+
+    supplied = " ".join(str(data.get("confirmation") or "").split()).upper()
+    if supplied == CONFIRM_PHRASE:
+        return None
+    return f'Type the confirmation phrase exactly: "{CONFIRM_PHRASE}".'
+
+
+def workspace_token_valid(handler) -> bool:
+    expected = (os.environ.get("VIBE_AGENT_WORKSPACE_TOKEN") or "").strip()
+    supplied = _header_token(handler, "X-VibeAgent-Workspace-Token")
+    return bool(expected and supplied and hmac.compare_digest(supplied.encode(), expected.encode()))
+
+
+def account_id(email: str) -> str:
+    return hashlib.sha256(("vibeagent-account|" + email.strip().lower()).encode("utf-8")).hexdigest()[:32]
+
+
+def request_owner(handler) -> Optional[dict]:
+    """The signed-in account making this request, as stored on its reports."""
+    from agent import accounts
+
+    session = accounts.session_from_headers(handler.headers)
+    email = (session or {}).get("email")
+    if not email:
+        return None
+    return {"account": account_id(email), "email": email}
+
+
+def report_viewer(handler) -> tuple[bool, Optional[str]]:
+    """Who may read reports: (sees_everything, account_or_None)."""
+    from agent import builder
+
+    if workspace_token_valid(handler) or builder.is_builder_request(handler):
+        return True, None
+    owner = request_owner(handler)
+    return False, (owner or {}).get("account")
+
+
+def can_read_report(handler, report: dict) -> bool:
+    """Account-owned reports are private to that account (and the operator).
+
+    Reports with no owner were started without sign-in; their unguessable job
+    ID is the only key, as before.
+    """
+    from agent.job_store import report_account
+
+    owner = report_account(report)
+    if not owner:
+        return True
+    admin, account = report_viewer(handler)
+    return admin or (account is not None and hmac.compare_digest(account, owner))
+
+
 def apply_cors(handler) -> None:
     origin = request_origin(handler)
     if origin and origin_is_allowed(handler):
@@ -222,17 +282,28 @@ def parse_provider_keys(data: dict) -> tuple[Optional[dict[str, str]], Optional[
 # ---------------------------------------------------------------------------
 
 def _client_ip(handler) -> str:
-    """Extract the real client IP, respecting Vercel/Cloudflare forwarding headers.
+    """The client IP used for rate-limit buckets.
 
-    X-Forwarded-For is set by Vercel’s edge and contains a comma-separated list
-    with the originating client IP first.  CF-Connecting-IP is set by Cloudflare
-    when the deployment sits behind it. These headers are only trustworthy
-    behind such a proxy; on a bare host a client can set them itself.
+    Forwarding headers are only trusted where a proxy we know sets them:
+    on Vercel (its edge overwrites ``X-Real-Ip``/``X-Forwarded-For``), or when
+    ``VIBE_AGENT_TRUST_PROXY_HEADERS=1`` says this host sits behind one. On a
+    bare host a client could set them itself and get a fresh bucket per
+    request, so the socket address is used instead.
     """
-    for header in ("X-Forwarded-For", "X-Real-Ip", "CF-Connecting-IP"):
-        val = (handler.headers.get(header) or "").split(",")[0].strip()
-        if val:
-            return val
+    trusted = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV")) or (
+        (os.environ.get("VIBE_AGENT_TRUST_PROXY_HEADERS") or "").strip().lower() in {"1", "true", "yes"}
+    )
+    if trusted:
+        for header in ("X-Real-Ip", "X-Forwarded-For", "CF-Connecting-IP"):
+            val = (handler.headers.get(header) or "").split(",")[0].strip()
+            if val:
+                return val
+    addr = getattr(handler, "client_address", None)
+    if addr:
+        try:
+            return str(addr[0])
+        except Exception:
+            pass
     return "unknown"
 
 

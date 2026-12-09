@@ -15,9 +15,11 @@ from agent.product import resolve_depth
 from agent.queue_store import cancel, enqueue, require_queue, worker_online
 from agent.scope import Authorization, ScopeError, normalize_target
 from agent.target_verification import is_target_verified, is_operator_approved_proof
+from agent import log
 from api._security import (
     apply_cors,
     check_rate_limit,
+    confirmation_error,
     parse_provider_keys,
     read_json_body,
     require_allowed_origin,
@@ -90,11 +92,15 @@ class handler(BaseHTTPRequestHandler):
             return self._json(403, {"ok": False, "error": "Shared-customer scans must use personal model keys in the live browser mode; queue jobs cannot store customer keys."})
         if not require_scan_access(self, data.get("access_code")):
             return
+        problem = confirmation_error(data)
+        if problem:
+            return self._json(400, {"ok": False, "error": problem})
         try:
             if not worker_online():
                 return self._json(503, {"ok": False, "error": "No durable scan worker is online. Start the worker before submitting queued scans."})
-        except Exception:
-            return self._json(503, {"ok": False, "error": "Worker availability could not be checked"})
+        except Exception as exc:
+            error_id = log.log_exception("queue.worker_check_failed", exc)
+            return self._json(503, {"ok": False, "error": f"Worker availability could not be checked (error {error_id})"})
         targets = data.get("targets") or []
         if isinstance(targets, str):
             targets = [x.strip() for x in targets.splitlines() if x.strip()]
@@ -129,8 +135,9 @@ class handler(BaseHTTPRequestHandler):
             return self._json(202, {"ok": True, "job_id": job_id, "status": "queued", "cancel_token": cancel_token})
         except (ScopeError, OpenRouterError, ValueError) as exc:
             return self._json(400, {"ok": False, "error": str(exc)})
-        except Exception:
-            return self._json(503, {"ok": False, "error": "queue persistence failed; scan was not accepted"})
+        except Exception as exc:
+            error_id = log.log_exception("queue.enqueue_failed", exc)
+            return self._json(503, {"ok": False, "error": f"queue persistence failed; scan was not accepted (error {error_id})"})
 
     def _json(self, code, body):
         payload = json.dumps(body).encode("utf-8")

@@ -219,3 +219,17 @@ Also found and fixed in this pass:
 
 Still open: M7 (confirmation phrase is UI-only) is a product decision, and the
 false-positive fixture corpus suggested earlier would still be worth building.
+
+## 7. Production-readiness pass (Dec 2026)
+
+| Item | Status |
+|---|---|
+| Committed builder hash accepted by every fork | Fixed: honoured only on the owner's Vercel project (`OWNER_PROJECT_IDS` / `OWNER_HOSTS`) or with `VIBE_AGENT_BUILDER_USE_DEFAULT=1` |
+| Builder cookie carried the raw master code | Fixed: signed, expiring session token; revoke with `VIBE_AGENT_BUILDER_SESSIONS_NOT_BEFORE`, or by rotating the code or secret |
+| No server logs; failures collapsed to "scan failed" | Fixed: JSON logs on stderr (`agent/log.py`); user-facing failures carry an error ID |
+| Signed-in users' reports not tied to them | Fixed: runs started while signed in are owned by that account; `/api/job`, `/api/report`, `/api/jobs` enforce it |
+| Deep/max silently cut short by the 180s Vercel budget | Made visible: notice in the thread, `loop.time_budget_s` in the report |
+| `X-Forwarded-For` trusted on any host | Fixed: only on Vercel or with `VIBE_AGENT_TRUST_PROXY_HEADERS=1` |
+| Confirmation phrase UI-only (M7) | Fixed: required by `/api/stream`, `/api/scan`, `/api/queue` for live non-builder scans |
+
+Still open, and not code-only: billing (pricing is shown but nothing charges), terms of service / privacy / abuse-contact pages, the false-positive fixture corpus, and queued (worker) jobs are not yet account-owned.

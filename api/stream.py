@@ -21,12 +21,15 @@ from agent.job_store import save_job, ensure_durable_store
 from agent.web_scan_policy import check_browser_only_request
 from agent.product import resolve_depth, resolve_stress, resolve_builder_depth, resolve_builder_stress
 from agent import builder
+from agent import log
 from agent.job_store import _kv_enabled as durable_store_available
 from agent.target_verification import is_target_verified, is_operator_approved_proof
 from api._security import (
     apply_cors,
     check_rate_limit,
+    confirmation_error,
     parse_provider_keys,
+    request_owner,
     read_json_body,
     require_allowed_origin,
     require_scan_access,
@@ -177,6 +180,10 @@ class handler(BaseHTTPRequestHandler):
                 return self._json(503, {"ok": False, "error": "persistent scan storage is not configured"})
             if not dry and not require_scan_access(self, data.get("access_code")):
                 return
+        if not dry and not is_builder:
+            problem = confirmation_error(data)
+            if problem:
+                return self._json(400, {"ok": False, "error": problem})
         if not dry and (os.environ.get("VIBE_AGENT_REQUIRE_OWNERSHIP", "1").strip().lower() not in {"0", "false", "no"}):
             unverified = [
                 target for target in targets
@@ -194,6 +201,12 @@ class handler(BaseHTTPRequestHandler):
             return
         agent_mode = data.get("agent_mode") or "vibe"
         execution_backend = data.get("execution_backend") or "portable"
+        owner = None if (dry or browser_only) else request_owner(self)
+        log.info(
+            "scan.start", endpoint="stream", dry_run=dry, builder=is_builder,
+            browser_only=browser_only, agent_mode=agent_mode, depth=depth,
+            targets=len(targets), signed_in=bool(owner),
+        )
 
         # Start SSE
         self.send_response(200)
@@ -229,6 +242,8 @@ class handler(BaseHTTPRequestHandler):
                 ownership_proofs=ownership_proofs,
                 provider_keys=provider_keys,
             )
+            if owner:
+                report["owner"] = owner
             if is_builder and not persist:
                 # No Redis configured: the browser keeps the live report.
                 report["stored"] = False
@@ -241,18 +256,24 @@ class handler(BaseHTTPRequestHandler):
             else:
                 try:
                     save_job(report)
-                except Exception:
+                except Exception as exc:
+                    error_id = log.log_exception("scan.persist_failed", exc, job_id=report.get("job_id"))
                     if is_builder:
                         report["stored"] = False
                         send_event({"type": "final", "ok": True, "job_id": report.get("job_id"), "report": report})
                         return
-                    send_event({"type": "final", "ok": False, "error": "report persistence failed", "job_id": report.get("job_id")})
+                    send_event({"type": "final", "ok": False, "error": f"report persistence failed (error {error_id})",
+                                "error_id": error_id, "job_id": report.get("job_id")})
                     return
+            log.info("scan.finish", endpoint="stream", job_id=report.get("job_id"), status=report.get("status"),
+                     findings=len(report.get("findings") or []),
+                     stop_reason=(report.get("loop") or {}).get("stop_reason"))
             send_event({"type": "final", "ok": True, "job_id": report.get("job_id"), "report": report})
         except ScopeError as e:
             send_event({"type": "final", "ok": False, "error": str(e)})
-        except Exception:
-            send_event({"type": "final", "ok": False, "error": "scan failed"})
+        except Exception as exc:
+            error_id = log.log_exception("scan.failed", exc, endpoint="stream", agent_mode=agent_mode, depth=depth)
+            send_event({"type": "final", "ok": False, "error": f"scan failed (error {error_id})", "error_id": error_id})
 
     def _json(self, code, body):
         payload = json.dumps(body).encode("utf-8")

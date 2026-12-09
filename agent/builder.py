@@ -1,15 +1,24 @@
 """Builder mode: the deployment owner's unlocked console.
 
-Unlocked by visiting ``/code:<code>%Foxxed909%Unlocked%<name>``. Nothing has to
-be configured on Vercel: only the SHA-256 of the owner's code is committed
-(``DEFAULT_CODE_SHA256``). The code is long and random, so the public hash
-cannot be reversed or guessed. ``VIBE_AGENT_BUILDER_CODE_SHA256`` or
-``VIBE_AGENT_BUILDER_CODE`` in the environment override it, if ever wanted.
+Unlocked by visiting ``/#code:<code>%Foxxed909%Unlocked%<name>``.
 
-Because no server secret exists, the session cookie carries the code itself
-(HttpOnly, Secure, SameSite=Strict) and is re-checked on every request.
+Which code is accepted:
+* ``VIBE_AGENT_BUILDER_CODE_SHA256`` or ``VIBE_AGENT_BUILDER_CODE`` in the
+  environment, when set; otherwise
+* the committed ``DEFAULT_CODE_SHA256``, but only on the owner's own Vercel
+  project (``OWNER_PROJECT_IDS`` / ``OWNER_HOSTS``) or when
+  ``VIBE_AGENT_BUILDER_USE_DEFAULT=1``. The repository is public, so a fork or
+  self-hosted copy must not accept the upstream owner's code by default.
+
+Sessions: when a server secret exists (``VIBE_AGENT_BUILDER_SESSION_SECRET``,
+or else ``VIBE_AGENT_VERIFICATION_SECRET``), the cookie is a signed, expiring
+token and never contains the code. Sessions end when the code or the secret
+changes, or for everything issued before ``VIBE_AGENT_BUILDER_SESSIONS_NOT_BEFORE``
+(a Unix time). Without a secret, the cookie falls back to carrying the code
+(HttpOnly, Secure, SameSite=Strict), re-checked on every request.
+
 Ownership challenges and proofs for builder runs are signed with a key derived
-from that code, so they work without Redis or a verification secret.
+from the session's key material, so they work without Redis.
 
 What builder mode unlocks:
 * no invite code and no per-user provider keys (deployment keys, or Vercel
@@ -41,9 +50,13 @@ from urllib.parse import urlsplit
 DEFAULT_CODE_SHA256 = "10f5915f7ee18a2c0500683c1f84f987e3e65e3c090f9e676aa6a70c1a14a686"
 # The owner's own sites: approved for builder runs in one click.
 OWNER_HOSTS = {"vibe-agent-six.vercel.app"}
+# The owner's Vercel project(s). The committed default code works only there.
+OWNER_PROJECT_IDS = {"prj_rnwpdNNi2sgDS53ChcPXwOONxs7G"}
 
 COOKIE_NAME = "va_builder"
 LABEL_COOKIE = "va_builder_name"
+SESSION_PREFIX = "vbs1."
+MIN_SECRET_LENGTH = 32
 SESSION_TTL = int(os.environ.get("VIBE_AGENT_BUILDER_SESSION_TTL") or str(30 * 24 * 3600))
 PROOF_TTL = 7 * 24 * 3600
 MIN_CODE_LENGTH = 12
@@ -54,8 +67,23 @@ VERIFY_PATH = "/.well-known/vibeagent-verification.txt"
 _ACTIVE: ContextVar[str] = ContextVar("vibeagent_builder_code", default="")
 
 
+def _truthy(name: str) -> bool:
+    return (os.environ.get(name) or "").strip().lower() in {"1", "true", "yes"}
+
+
+def is_owner_deployment() -> bool:
+    """True only on the upstream owner's own Vercel project."""
+    if _truthy("VIBE_AGENT_BUILDER_USE_DEFAULT"):
+        return True
+    project_id = (os.environ.get("VERCEL_PROJECT_ID") or "").strip()
+    if project_id and project_id in OWNER_PROJECT_IDS:
+        return True
+    prod_url = (os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") or "").strip().lower().rstrip("/")
+    return bool(prod_url) and prod_url in OWNER_HOSTS
+
+
 def _expected_digest() -> str:
-    if (os.environ.get("VIBE_AGENT_BUILDER_DISABLED") or "").strip().lower() in {"1", "true", "yes"}:
+    if _truthy("VIBE_AGENT_BUILDER_DISABLED"):
         return ""
     digest = (os.environ.get("VIBE_AGENT_BUILDER_CODE_SHA256") or "").strip().lower()
     if re.fullmatch(r"[0-9a-f]{64}", digest):
@@ -63,7 +91,32 @@ def _expected_digest() -> str:
     plain = (os.environ.get("VIBE_AGENT_BUILDER_CODE") or "").strip()
     if len(plain) >= MIN_CODE_LENGTH:
         return hashlib.sha256(plain.encode("utf-8")).hexdigest()
-    return DEFAULT_CODE_SHA256
+    return DEFAULT_CODE_SHA256 if is_owner_deployment() else ""
+
+
+def _session_secret() -> str:
+    for name in ("VIBE_AGENT_BUILDER_SESSION_SECRET", "VIBE_AGENT_VERIFICATION_SECRET"):
+        value = (os.environ.get(name) or "").strip()
+        if len(value) >= MIN_SECRET_LENGTH:
+            return value
+    return ""
+
+
+def _session_key(digest: str) -> bytes:
+    # Bound to the code's digest: rotating the code ends every session.
+    return hmac.new(_session_secret().encode("utf-8"), ("builder-session|" + digest).encode("ascii"), hashlib.sha256).digest()
+
+
+def _key_material(digest: str) -> str:
+    """Stable per-deployment secret that stands in for the code in signed mode."""
+    return "sess:" + _b64(hmac.new(_session_key(digest), b"key-material", hashlib.sha256).digest())
+
+
+def _not_before() -> int:
+    try:
+        return int((os.environ.get("VIBE_AGENT_BUILDER_SESSIONS_NOT_BEFORE") or "0").strip() or 0)
+    except ValueError:
+        return 0
 
 
 def is_configured() -> bool:
@@ -114,12 +167,19 @@ def session_from_headers(headers) -> Optional[dict]:
     morsel = jar.get(COOKIE_NAME)
     if not morsel or not morsel.value or len(morsel.value) > 512:
         return None
-    try:
-        code = _unb64(morsel.value).decode("utf-8")
-    except Exception:
-        return None
-    if not check_code(code):
-        return None
+    if _session_secret():
+        # Signed mode: legacy cookies that carry the raw code are refused.
+        material = _verify_session_token(morsel.value)
+        if not material:
+            return None
+    else:
+        try:
+            code = _unb64(morsel.value).decode("utf-8")
+        except Exception:
+            return None
+        if not check_code(code):
+            return None
+        material = extract_code(code)
     label_m = jar.get(LABEL_COOKIE)
     label = ""
     if label_m and label_m.value:
@@ -127,7 +187,36 @@ def session_from_headers(headers) -> Optional[dict]:
             label = _unb64(label_m.value).decode("utf-8")[:40]
         except Exception:
             label = ""
-    return {"code": extract_code(code), "label": label}
+    return {"code": material, "label": label}
+
+
+def _issue_session_token(digest: str) -> str:
+    now = int(time.time())
+    body = _b64(json.dumps({"iat": now, "exp": now + SESSION_TTL}, separators=(",", ":")).encode())
+    sig = _b64(hmac.new(_session_key(digest), body.encode("ascii"), hashlib.sha256).digest())
+    return SESSION_PREFIX + body + "." + sig
+
+
+def _verify_session_token(value: str) -> str:
+    """Return the session's key material, or "" when the token is not valid."""
+    digest = _expected_digest()
+    if not digest or not value.startswith(SESSION_PREFIX):
+        return ""
+    parts = value[len(SESSION_PREFIX):].split(".")
+    if len(parts) != 2:
+        return ""
+    body, sig = parts
+    expected = _b64(hmac.new(_session_key(digest), body.encode("ascii"), hashlib.sha256).digest())
+    if not hmac.compare_digest(sig, expected):
+        return ""
+    try:
+        payload = json.loads(_unb64(body))
+        iat, exp = int(payload.get("iat") or 0), int(payload.get("exp") or 0)
+    except Exception:
+        return ""
+    if exp < time.time() or iat < _not_before():
+        return ""
+    return _key_material(digest)
 
 
 def is_builder_request(handler) -> bool:
@@ -136,8 +225,12 @@ def is_builder_request(handler) -> bool:
 
 def session_cookies(code: str, label: str = "") -> list[str]:
     attrs = f"Path=/; Max-Age={SESSION_TTL}; Secure; SameSite=Strict"
+    if _session_secret() and _expected_digest():
+        value = _issue_session_token(_expected_digest())
+    else:
+        value = _b64(extract_code(code).encode("utf-8"))
     return [
-        f"{COOKIE_NAME}={_b64(extract_code(code).encode('utf-8'))}; {attrs}; HttpOnly",
+        f"{COOKIE_NAME}={value}; {attrs}; HttpOnly",
         f"{LABEL_COOKIE}={_b64((label or '')[:40].encode('utf-8'))}; {attrs}; HttpOnly",
     ]
 
@@ -295,6 +388,7 @@ def setup_status() -> dict:
         "models": models,
         "default_model": (env.get("VIBEAGENT_MODEL") or "").strip() or None,
         "owner_approved_hosts": sorted(owner_hosts()),
+        "signed_sessions": bool(_session_secret()),
         "email_signin": redis and has("RESEND_API_KEY") and has("VIBE_AGENT_EMAIL_FROM"),
         "queue_enabled": (env.get("VIBE_AGENT_QUEUE_ENABLED") or "").strip() in {"1", "true", "yes"},
     }

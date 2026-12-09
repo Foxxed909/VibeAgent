@@ -13,6 +13,7 @@ if ROOT not in sys.path:
 
 from agent.job_store import load_job
 from agent.queue_store import read_events, require_queue
+from agent import log
 from api._security import apply_cors, require_allowed_origin
 
 
@@ -31,8 +32,9 @@ class handler(BaseHTTPRequestHandler):
             events = read_events(job_id, after)
         except ValueError:
             return self._json(400, {"ok": False, "error": "invalid cursor"})
-        except Exception:
-            return self._json(503, {"ok": False, "error": "progress storage unavailable"})
+        except Exception as exc:
+            error_id = log.log_exception("events.read_failed", exc, job_id=job_id)
+            return self._json(503, {"ok": False, "error": f"progress storage unavailable (error {error_id})"})
         return self._json(200, {
             "ok": True, "job_id": job_id, "status": report.get("status"),
             "events": events, "next_cursor": events[-1]["cursor"] if events else after,

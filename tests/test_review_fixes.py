@@ -50,10 +50,19 @@ class VercelLimitTests(unittest.TestCase):
 
 class RateLimitKeyTests(unittest.TestCase):
     def _h(self, token):
-        return SimpleNamespace(headers={"X-VibeAgent-Token": token, "X-Forwarded-For": "203.0.113.9"})
+        return SimpleNamespace(
+            headers={"X-VibeAgent-Token": token, "X-Forwarded-For": "203.0.113.9"},
+            client_address=("198.51.100.7", 4242),
+        )
+
+    def test_forwarded_ip_only_trusted_behind_a_known_proxy(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIn(":ip:198.51.100.7", rate_limit_key(self._h(""), "scan"))
+        with patch.dict(os.environ, {"VIBE_AGENT_TRUST_PROXY_HEADERS": "1"}, clear=True):
+            self.assertIn(":ip:203.0.113.9", rate_limit_key(self._h(""), "scan"))
 
     def test_random_tokens_share_the_ip_bucket(self):
-        with patch.dict(os.environ, {"VIBE_AGENT_API_TOKEN": "x" * 40}):
+        with patch.dict(os.environ, {"VIBE_AGENT_API_TOKEN": "x" * 40, "VERCEL": "1"}):
             a = rate_limit_key(self._h("aaa"), "scan")
             b = rate_limit_key(self._h("bbb"), "scan")
         self.assertEqual(a, b)

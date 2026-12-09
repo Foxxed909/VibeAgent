@@ -9,6 +9,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from api._security import apply_cors, has_operator_token
+from agent.job_store import backend_name
 
 
 _ROUTES = [
@@ -33,7 +34,8 @@ class handler(BaseHTTPRequestHandler):
         body_data = {
             "ok": True,
             "service": "VibeAgent",
-            "job_store": "Set KV_REST_API_URL + KV_REST_API_TOKEN for durable jobs",
+            # "vercel_kv" when durable; "filesystem" means reports won't survive.
+            "job_store": backend_name(),
         }
         if authed:
             body_data["routes"] = _ROUTES

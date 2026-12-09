@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from agent import accounts, builder, rate_limit
+from agent import accounts, builder, log, rate_limit
 from api._security import apply_cors, check_rate_limit, read_json_body, require_allowed_origin
 
 _EMAIL_IP_LIMIT = int(os.environ.get("VIBE_AGENT_SIGNIN_IP_LIMIT") or "10")
@@ -81,8 +81,9 @@ class handler(BaseHTTPRequestHandler):
                 return self._json(400, {"ok": False, "error": str(exc)})
             except accounts.NotConfigured:
                 return self._json(503, {"ok": False, "error": "Email sign-in isn't set up on this deployment yet."})
-            except Exception:
-                return self._json(502, {"ok": False, "error": "Couldn't send the email. Try again shortly."})
+            except Exception as exc:
+                error_id = log.log_exception("auth.email_start_failed", exc)
+                return self._json(502, {"ok": False, "error": f"Couldn't send the email. Try again shortly. (error {error_id})"})
             # Same answer whether or not the address has signed in before.
             return self._json(200, {"ok": True, "sent": True})
 
@@ -95,8 +96,9 @@ class handler(BaseHTTPRequestHandler):
                 return self._json(400, {"ok": False, "error": str(exc)})
             except accounts.NotConfigured:
                 return self._json(503, {"ok": False, "error": "Email sign-in isn't set up on this deployment yet."})
-            except Exception:
-                return self._json(502, {"ok": False, "error": "Sign-in failed. Try again."})
+            except Exception as exc:
+                error_id = log.log_exception("auth.email_verify_failed", exc)
+                return self._json(502, {"ok": False, "error": f"Sign-in failed. Try again. (error {error_id})"})
             return self._json(
                 200,
                 {"ok": True, "signed_in": True, "email": result["email"]},

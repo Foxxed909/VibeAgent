@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from api._security import apply_cors, require_allowed_origin
+from api._security import apply_cors, can_read_report, require_allowed_origin
 
 from agent.job_store import load_job, backend_name
 
@@ -25,6 +25,8 @@ class handler(BaseHTTPRequestHandler):
         if not job_id:
             return self._json(400, {"ok": False, "error": "id required"})
         report = load_job(job_id)
+        if report and not can_read_report(self, report):
+            report = None  # Same answer as a missing job: don't confirm it exists.
         if not report:
             return self._json(404, {"ok": False, "error": "job not found", "store": backend_name()})
         return self._json(200, {"ok": True, "report": report, "store": backend_name()})

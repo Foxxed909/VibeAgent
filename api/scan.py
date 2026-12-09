@@ -16,9 +16,12 @@ from agent.orchestrator import run_job
 from agent.job_store import save_job, backend_name, ensure_durable_store
 from agent.product import resolve_depth, resolve_stress
 from agent.target_verification import is_target_verified, is_operator_approved_proof
+from agent import log
 from api._security import (
     apply_cors,
     check_rate_limit,
+    confirmation_error,
+    request_owner,
     parse_provider_keys,
     read_json_body,
     require_allowed_origin,
@@ -97,6 +100,10 @@ class handler(BaseHTTPRequestHandler):
             return self._json(503, {"ok": False, "error": "persistent scan storage is not configured"})
         if not dry and not require_scan_access(self, data.get("access_code")):
             return
+        if not dry:
+            problem = confirmation_error(data)
+            if problem:
+                return self._json(400, {"ok": False, "error": problem})
         try:
             model = validate_requested_model(data.get("model") or None)
         except OpenRouterError as exc:
@@ -137,10 +144,15 @@ class handler(BaseHTTPRequestHandler):
                 ownership_proofs=ownership_proofs,
                 provider_keys=provider_keys,
             )
+            owner = None if dry else request_owner(self)
+            if owner:
+                report["owner"] = owner
             try:
                 save_job(report)
-            except Exception:
-                return self._json(503, {"ok": False, "error": "report persistence failed", "job_id": report.get("job_id")})
+            except Exception as exc:
+                error_id = log.log_exception("scan.persist_failed", exc, job_id=report.get("job_id"))
+                return self._json(503, {"ok": False, "error": f"report persistence failed (error {error_id})",
+                                        "error_id": error_id, "job_id": report.get("job_id")})
             return self._json(200, {
                 "ok": True,
                 "job_id": report.get("job_id"),
@@ -149,8 +161,9 @@ class handler(BaseHTTPRequestHandler):
             })
         except ScopeError as e:
             return self._json(403, {"ok": False, "error": str(e)})
-        except Exception:
-            return self._json(500, {"ok": False, "error": "scan failed"})
+        except Exception as exc:
+            error_id = log.log_exception("scan.failed", exc, endpoint="scan", agent_mode=agent_mode, depth=depth)
+            return self._json(500, {"ok": False, "error": f"scan failed (error {error_id})", "error_id": error_id})
 
     def do_OPTIONS(self):
         if not require_allowed_origin(self):
