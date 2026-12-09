@@ -31,6 +31,15 @@
     .topnav nav a:hover { color: var(--ink); background: var(--surface-2); }
     .topnav .actions { display: flex; gap: 8px; }
 
+    /* Phone menu */
+    .mnav { display: none; position: relative; }
+    .mnav > summary { list-style: none; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); }
+    .mnav > summary::-webkit-details-marker { display: none; }
+    .mnav[open] > summary { border-color: var(--flag); color: var(--flag-strong); background: var(--flag-tint); }
+    .mnav nav { position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; display: grid; gap: 2px; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+    .mnav nav a { padding: 12px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; color: var(--ink); }
+    .mnav nav a:hover, .mnav nav a:focus-visible { background: var(--flag-tint); color: var(--flag-strong); }
+
     /* Hero */
     .hero { padding: 56px 0 72px; }
     .hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
@@ -149,7 +158,14 @@
     }
     @media (max-width: 760px) {
       .wrap, .topnav-inner { padding: 0 16px; }
-      .topnav nav, .topnav .actions .btn-quiet { display: none; }
+      .topnav-inner > nav, .topnav .actions .btn-quiet { display: none; }
+      .mnav { display: block; }
+      .topnav .actions { align-items: center; }
+      .steps { gap: 28px; }
+      .steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 14px; padding-right: 0; }
+      .steps .stn { grid-row: span 2; margin: 0; width: 28px; height: 28px; }
+      .steps h3 { margin: 3px 0 6px; }
+      .steps li:not(:last-child)::after { content: ""; position: absolute; left: 13px; top: 34px; bottom: -24px; border-left: 2px dashed var(--line-strong); }
       .topnav-inner { justify-content: space-between; }
       section { padding: 64px 0; }
       .hero { padding: 36px 0 56px; }
@@ -173,7 +189,7 @@
       .price-table .price { font-size: 1.6rem; }
       .price-table tfoot td { padding: 12px; }
       .price-table tfoot td { display: grid; }
-      .price-table tfoot .btn { white-space: normal; padding: 8px 10px; min-height: 44px; height: 100%; }
+      .price-table tfoot .btn { white-space: normal; padding: 8px 10px; min-height: 48px; height: 100%; line-height: 1.25; font-size: .88rem; }
       .plat .t { font-size: 17px; }
       .plat .t-strong { font-size: 19px; }
       .plat .t-ok { font-size: 14px; letter-spacing: .02em; }
@@ -197,6 +213,18 @@
       <div class="actions">
         <a href="/signin" class="btn btn-quiet">Sign in</a>
         <a href="/scan" class="btn btn-primary">Start a scan</a>
+        <details class="mnav">
+          <summary aria-label="Menu"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+          <nav aria-label="Menu">
+            <a href="#how">How it works</a>
+            <a href="#agents">Agents</a>
+            <a href="#tiers">Tiers</a>
+            <a href="/deploy">Self-host</a>
+            <a href="/app">Workspace</a>
+            <a href="/settings">Keys</a>
+            <a href="/signin">Sign in</a>
+          </nav>
+        </details>
       </div>
     </div>
   </header>
