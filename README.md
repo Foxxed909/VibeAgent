@@ -97,8 +97,10 @@ self-hosted company deployments until that isolation is implemented.
 
 ## Product tiers
 
-- **Hobby** — $50 / scan · exact URLs/hosts only (exact Vercel app hostnames supported) · private invite or API access token required
-- **Enterprise** — $200 / scan · hosts, URLs, IP ranges
+No prices are shown yet; access is by private invite while the product is in early access.
+
+- **Hobby** — exact URLs/hosts only (exact Vercel app hostnames supported) · private invite or API access token required
+- **Enterprise** — hosts, URLs, IP ranges
 
 Powered by [VibeHacking](https://github.com/Foxxed909/VibeHacking) tools. Agents only operate against targets the user declares and confirms.
 

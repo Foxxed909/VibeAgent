@@ -60,6 +60,20 @@ def report_account(report: Dict[str, Any]) -> str:
     return ""
 
 
+def _account_index_key(account: str) -> str:
+    return f"{JOBS_INDEX_KEY}:acct:{account}"
+
+
+def report_account(report: Dict[str, Any]) -> str:
+    """The signed-in account that owns *report*, or "" for link-only reports."""
+    owner = report.get("owner")
+    if isinstance(owner, dict):
+        account = str(owner.get("account") or "")
+        if re.fullmatch(r"[0-9a-f]{32}", account):
+            return account
+    return ""
+
+
 def _kv_command(*args: Any) -> Any:
     body = json.dumps(list(args)).encode("utf-8")
     req = urllib.request.Request(
