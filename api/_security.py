@@ -201,9 +201,24 @@ def apply_cors(handler) -> None:
     )
 
 
+def _internal_gate(handler) -> bool:
+    """Internal edition: everything but unlock/health needs a builder session."""
+    from agent import builder, edition
+
+    if not edition.INTERNAL:
+        return True
+    method = getattr(handler, "command", "") or ""
+    if edition.path_is_open(method, getattr(handler, "path", "") or ""):
+        return True
+    if builder.is_builder_request(handler):
+        return True
+    _write_json_error(handler, 401, "internal deployment: unlock with your builder code at /builder")
+    return False
+
+
 def require_allowed_origin(handler) -> bool:
     if origin_is_allowed(handler):
-        return True
+        return _internal_gate(handler)
     payload = b'{"ok":false,"error":"origin not allowed"}'
     handler.send_response(403)
     handler.send_header("Content-Type", "application/json")

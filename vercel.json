@@ -36,5 +36,12 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/builder",
+      "permanent": false
+    }
   ]
 }

@@ -16,10 +16,12 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from .edition import DEFAULT_JOB_TTL, STORE_PREFIX
+
 JOBS_DIR = Path(os.environ.get("VIBEAGENT_JOBS_DIR", "/tmp/vibeagent_jobs"))
 KV_URL = (os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL") or "").rstrip("/")
 KV_TOKEN = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN") or ""
-TTL_SECONDS = int(os.environ.get("VIBEAGENT_JOB_TTL", "86400"))  # 24h
+TTL_SECONDS = int(os.environ.get("VIBEAGENT_JOB_TTL") or DEFAULT_JOB_TTL)
 
 
 def ensure_durable_store() -> None:
@@ -38,10 +40,10 @@ def _kv_enabled() -> bool:
 
 
 def _kv_key(job_id: str) -> str:
-    return f"vibeagent:job:{job_id}"
+    return f"{STORE_PREFIX}:job:{job_id}"
 
 
-JOBS_INDEX_KEY = "vibeagent:jobs:index"
+JOBS_INDEX_KEY = f"{STORE_PREFIX}:jobs:index"
 
 
 def _account_index_key(account: str) -> str:

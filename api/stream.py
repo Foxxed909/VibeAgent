@@ -21,7 +21,7 @@ from agent.job_store import save_job, ensure_durable_store
 from agent.web_scan_policy import check_browser_only_request
 from agent.product import resolve_depth, resolve_stress, resolve_builder_depth, resolve_builder_stress
 from agent import builder
-from agent import log
+from agent import edition, log
 from agent.job_store import _kv_enabled as durable_store_available
 from agent.target_verification import is_target_verified, is_operator_approved_proof
 from api._security import (
@@ -273,7 +273,11 @@ class handler(BaseHTTPRequestHandler):
             send_event({"type": "final", "ok": False, "error": str(e)})
         except Exception as exc:
             error_id = log.log_exception("scan.failed", exc, endpoint="stream", agent_mode=agent_mode, depth=depth)
-            send_event({"type": "final", "ok": False, "error": f"scan failed (error {error_id})", "error_id": error_id})
+            event = {"type": "final", "ok": False, "error": f"scan failed (error {error_id})", "error_id": error_id}
+            if is_builder and edition.INTERNAL:
+                # Internal edition: the owner sees the real cause right away.
+                event["error"] = f"scan failed (error {error_id}): {type(exc).__name__}: {exc}"[:1000]
+            send_event(event)
 
     def _json(self, code, body):
         payload = json.dumps(body).encode("utf-8")

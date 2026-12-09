@@ -27,7 +27,10 @@ class handler(BaseHTTPRequestHandler):
         if not require_allowed_origin(self):
             return
         session = builder.session_from_headers(self.headers)
-        body = {"ok": True, "configured": builder.is_configured(), "unlocked": bool(session)}
+        from agent import edition
+
+        body = {"ok": True, "configured": builder.is_configured(), "unlocked": bool(session),
+                "edition": "internal" if edition.INTERNAL else "public"}
         if session:
             body["label"] = session.get("label") or ""
             body["setup"] = builder.setup_status()

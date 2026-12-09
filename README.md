@@ -1,4 +1,15 @@
-# VibeAgent
+# VibeAgent — internal edition
+
+> **This is the `internal` branch: the owner's private deployment.** Every API
+> endpoint except the builder unlock and the health check needs a builder
+> session (`agent/edition.py`); `/` redirects to `/builder`. Failures show the
+> real error, logs default to debug, reports are kept 30 days under their own
+> Redis prefix (`vibeagent-internal:`). Ownership verification and SSRF guards
+> are unchanged. Deployed as the Vercel preview for this branch, which Vercel
+> Authentication also protects. Run tests with
+> `VIBE_AGENT_INTERNAL=0 python -m unittest discover -s tests` plus
+> `python -m unittest tests.test_internal_edition`. Don't merge this branch
+> into `main`; merge `main` into it to pick up product changes.
 
 Live: **https://vibe-agent-six.vercel.app**
 

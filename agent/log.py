@@ -22,7 +22,10 @@ _LEVELS = {"debug": 10, "info": 20, "warning": 30, "error": 40}
 
 
 def _threshold() -> int:
-    return _LEVELS.get((os.environ.get("VIBE_AGENT_LOG_LEVEL") or "info").strip().lower(), 20)
+    from .edition import DEFAULT_LOG_LEVEL
+
+    level = (os.environ.get("VIBE_AGENT_LOG_LEVEL") or DEFAULT_LOG_LEVEL).strip().lower()
+    return _LEVELS.get(level, 20)
 
 
 def log(level: str, event: str, **fields: Any) -> None:
