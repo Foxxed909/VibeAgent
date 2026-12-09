@@ -1,12 +1,14 @@
 # VibeAgent design system
 
-**World: survey flagging.** A scan's scope is a staked boundary, and the agent never crosses
-the tape. Flagging-tape pink marks boundaries, the current selection and primary actions.
-Graphite carries the app shell. Severity colours are a separate scale used only for state.
+**World: survey flagging, in pink and white.** A scan's scope is a staked boundary, and the
+agent never crosses the tape. White surfaces sit on a blush ground; one confident pink marks
+boundaries, the current selection and primary actions. Text is a deep plum-black, never pink,
+except large headings and `--flag-strong` for small labels. Severity colours are a separate
+scale used only for state.
 
 All tokens live in `assets/theme.css`; icons live in `assets/icons.svg` (24px grid,
-1.5px stroke, round caps). Every page links both. Light and dark are full peers: dark
-follows `prefers-color-scheme`, or `data-theme="dark"|"light"` on `<html>` to force one.
+1.5px stroke, round caps). Every page links both. The light palette is the default for
+everyone; the dark peer applies only when `<html data-theme="dark">` is set explicitly.
 
 ## Modes
 
@@ -21,20 +23,25 @@ follows `prefers-color-scheme`, or `data-theme="dark"|"light"` on `<html>` to fo
 
 ## Colour
 
-| Token | Light | Dark | Use |
+| Token | Light (default) | Dark (opt-in) | Use |
 |---|---|---|---|
-| `--ground` | `#eff1ec` | `#111315` | page background (mineral, not cream) |
-| `--surface` / `--surface-2` | `#ffffff` / `#e6e9e3` | `#191c1f` / `#202427` | panels / secondary panels, code wells |
-| `--line` / `--line-strong` | `#d3d7d0` / `#b5bbb2` | `#2d3236` / `#41474c` | dividers / control borders, traverse rails |
-| `--ink` / `--ink-2` / `--ink-3` | `#15181b` / `#464c52` / `#5f666d` | `#eceee9` / `#b7bcc0` / `#9399a0` | text tiers (all ≥4.5:1 on ground and surface) |
-| `--flag` | `#c8175f` | `#ff4f91` | brand, primary buttons, selection, focus, boundaries |
-| `--shell` | `#15181b` | `#0a0b0c` | app header |
+| `--ground` | `#fff6f9` | `#170b11` | page background (blush white) |
+| `--surface` / `--surface-2` | `#ffffff` / `#fde9f1` | `#20111a` / `#2a1621` | panels / secondary panels |
+| `--line` / `--line-strong` | `#f6d5e2` / `#eaaac4` | `#3b2230` / `#55324a` | dividers / control borders, traverse rails |
+| `--ink` / `--ink-2` / `--ink-3` | `#2b0d1b` / `#5e2f45` / `#86566c` | `#fdf0f5` / `#e3c3d2` / `#c19aac` | text tiers (all ≥4.5:1 on ground, surface and surface-2) |
+| `--flag` / `--flag-strong` | `#d6246e` / `#b0154f` | `#ff5c9d` / `#ff86b5` | brand, primary buttons, selection, focus, boundaries / small pink text, hover |
+| `--flag-tint` | `#fde4ee` | pink 16% | active nav item, hover, focus ring |
+| `--shell` | `#ffffff` | `#20111a` | app header (white with a pink rule) |
+| `--code-*` | pale pink well, plum text | — | logs, JSON samples |
 | `--ok` | `#1f7a4d` | `#4fc98a` | verified / completed |
-| `--sev-crit/high/med/low/info` | `#b3261e` `#b54708` `#8a6100` `#2e5aac` `#5f666d` | `#ff6b5e` `#f59a4a` `#e2b84a` `#7fa8ff` `#9399a0` | severity only, each with a `-tint` |
+| `--sev-crit/high/med/low/info` | `#b3261e` `#b54708` `#8a6100` `#2e5aac` `#86566c` | `#ff6b5e` `#f59a4a` `#e2b84a` `#7fa8ff` `#c19aac` | severity only, each with a `-tint` |
+
+White on `--flag` is 4.8:1; `--flag` as text is only for large type (it is 4.0:1 on tints).
 
 Colour strategy: **Committed** on the landing page (the full-bleed pink rules field),
-**Restrained** on working screens (graphite shell, pink only for action, selection
-and focus).
+**Restrained** on working screens (white header, pink only for action, selection
+and focus). Shape: buttons, segmented controls, badges and tags are pills; panels use
+`--radius-lg` (14px).
 
 ## Type
 

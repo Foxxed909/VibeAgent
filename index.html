@@ -79,7 +79,7 @@
     .steps::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; border-top: 2px dashed var(--line-strong); }
     .steps li { position: relative; padding-right: 28px; }
     .steps .stn { width: 24px; height: 24px; border-radius: 50%; background: var(--ground); border: 2px solid var(--ink); display: grid; place-items: center; font-size: .72rem; font-weight: 700; position: relative; margin-bottom: 22px; }
-    .steps li:nth-child(2) .stn { border-color: var(--flag); color: var(--flag); }
+    .steps li:nth-child(2) .stn { border-color: var(--flag); color: var(--flag-strong); }
     .steps h3 { margin-bottom: 8px; }
     .steps p { color: var(--ink-2); font-size: .94rem; }
     .steps code { font-size: .8rem; overflow-wrap: anywhere; }
@@ -109,8 +109,8 @@
     .finding dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
     .finding .evidence { font-family: var(--mono); font-size: .8rem; background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; color: var(--ink); }
     .synthetic { font-size: .78rem; color: var(--ink-3); }
-    .json { background: var(--shell); color: var(--on-shell); border-radius: var(--radius-lg); padding: 20px 22px; font-family: var(--mono); font-size: .78rem; line-height: 1.7; overflow-x: auto; white-space: pre; }
-    .json .k { color: #f7a8c8; } .json .s { color: #c9d1c6; } .json .n { color: #9fc1ff; }
+    .json { background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 20px 22px; font-family: var(--mono); font-size: .78rem; line-height: 1.7; overflow-x: auto; white-space: pre; }
+    .json .k { color: var(--code-key); } .json .s { color: var(--code-str); } .json .n { color: var(--code-num); }
     .formats { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
 
     /* Boundary rules: the flag field */
