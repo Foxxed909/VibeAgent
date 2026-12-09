@@ -37,16 +37,16 @@
     .owner-list li { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; }
     .owner-list .host { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; }
     .owner-list .st { font-size: .76rem; font-weight: 600; }
-    .owner-list .st.ok { color: var(--ok); } .owner-list .st.todo { color: var(--flag); }
+    .owner-list .st.ok { color: var(--ok); } .owner-list .st.todo { color: var(--flag-strong); }
     .owner-actions { display: flex; gap: 6px; flex-wrap: wrap; grid-column: 1 / -1; }
     .challenge { grid-column: 1 / -1; font-size: .8rem; color: var(--ink-2); }
     .challenge code { display: block; margin-top: 4px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); word-break: break-all; user-select: all; }
-    .log { background: var(--shell); color: var(--on-shell); border-radius: var(--radius-lg); font-family: var(--mono); font-size: .78rem; line-height: 1.5; padding: 14px 16px; height: 460px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .log .sys { color: var(--on-shell-2); }
-    .log .tool { color: #8fd3ff; }
-    .log .find { color: #ff9ac0; font-weight: 600; }
-    .log .err { color: #ff8a80; }
-    .log .agent { color: var(--on-shell); }
+    .log { background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--line); border-radius: var(--radius-lg); font-family: var(--mono); font-size: .78rem; line-height: 1.5; padding: 14px 16px; height: 460px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .log .sys { color: var(--code-ink-2); }
+    .log .tool { color: var(--code-tool); }
+    .log .find { color: var(--code-find); font-weight: 600; }
+    .log .err { color: var(--code-err); }
+    .log .agent { color: var(--code-ink); }
     .sticky { position: sticky; top: 76px; display: grid; gap: 12px; }
     .results { display: grid; gap: 8px; }
     .finding { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; display: grid; gap: 4px; font-size: .86rem; }
