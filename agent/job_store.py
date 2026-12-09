@@ -44,6 +44,20 @@ def _kv_key(job_id: str) -> str:
 JOBS_INDEX_KEY = "vibeagent:jobs:index"
 
 
+def _account_index_key(account: str) -> str:
+    return f"{JOBS_INDEX_KEY}:acct:{account}"
+
+
+def report_account(report: Dict[str, Any]) -> str:
+    """The signed-in account that owns *report*, or "" for link-only reports."""
+    owner = report.get("owner")
+    if isinstance(owner, dict):
+        account = str(owner.get("account") or "")
+        if re.fullmatch(r"[0-9a-f]{32}", account):
+            return account
+    return ""
+
+
 def _kv_command(*args: Any) -> Any:
     body = json.dumps(list(args)).encode("utf-8")
     req = urllib.request.Request(
@@ -82,6 +96,12 @@ def save_job(report: Dict[str, Any]) -> str:
         _kv_command("LREM", JOBS_INDEX_KEY, 0, job_id)
         _kv_command("LPUSH", JOBS_INDEX_KEY, job_id)
         _kv_command("LTRIM", JOBS_INDEX_KEY, 0, 99)
+        account = report_account(report)
+        if account:
+            index = _account_index_key(account)
+            _kv_command("LREM", index, 0, job_id)
+            _kv_command("LPUSH", index, job_id)
+            _kv_command("LTRIM", index, 0, 99)
         return _kv_key(job_id)
 
     try:
@@ -156,23 +176,27 @@ def _job_summary(report: Dict[str, Any], *, include_findings: bool = False) -> D
     return summary
 
 
-def list_jobs(limit: int = 30, *, include_findings: bool = False) -> List[Dict[str, Any]]:
+def list_jobs(
+    limit: int = 30, *, include_findings: bool = False, account: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Recent reports. With *account*, only that signed-in account's reports."""
     limit = max(1, min(int(limit or 30), 100))
     reports: List[Dict[str, Any]] = []
     seen = set()
+    index = _account_index_key(account) if account else JOBS_INDEX_KEY
 
     if _kv_enabled():
         try:
             ids = [
                 i.decode("utf-8") if isinstance(i, bytes) else str(i)
-                for i in (_kv_command("LRANGE", JOBS_INDEX_KEY, 0, limit - 1) or [])
+                for i in (_kv_command("LRANGE", index, 0, limit - 1) or [])
             ]
             ids = [i for i in dict.fromkeys(ids) if _valid_job_id(i)]
             # One MGET round trip instead of one GET per job.
             raws = _kv_command("MGET", *[_kv_key(i) for i in ids]) if ids else []
             for job_id, raw in zip(ids, raws or []):
                 report = _decode_report(raw)
-                if report:
+                if report and (not account or report_account(report) == account):
                     seen.add(job_id)
                     reports.append(_job_summary(report, include_findings=include_findings))
                 if len(reports) >= limit:
@@ -192,7 +216,7 @@ def list_jobs(limit: int = 30, *, include_findings: bool = False) -> List[Dict[s
             if job_id in seen or not _valid_job_id(job_id):
                 continue
             report = load_job(job_id)
-            if report:
+            if report and (not account or report_account(report) == account):
                 seen.add(job_id)
                 reports.append(_job_summary(report, include_findings=include_findings))
             if len(reports) >= limit:

@@ -21,9 +21,11 @@ https://vibe-agent-six.vercel.app/#code:<your code>%Foxxed909%Unlocked%<your nam
 
 Keep the `#`. Without it, Vercel rejects the `%` signs as malformed URL escapes before the page loads. Text after `#` never leaves the browser.
 
-Nothing needs to be set in Vercel. Only the SHA-256 of the owner's code is in the repo (`DEFAULT_CODE_SHA256` in `agent/builder.py`). The code is long and random, so the hash can't be reversed or guessed. The browser keeps the code in an HttpOnly cookie for 30 days and the server re-checks it on every request. The code is removed from the address bar right away. You can also paste the code on `/builder`.
+Only the SHA-256 of the owner's code is in the repo (`DEFAULT_CODE_SHA256` in `agent/builder.py`), and it is honoured **only on the owner's own Vercel project** (`OWNER_PROJECT_IDS` / `OWNER_HOSTS`). The repository is public, so forks and self-hosted copies have builder mode off until they set their own `VIBE_AGENT_BUILDER_CODE_SHA256` (or `VIBE_AGENT_BUILDER_CODE`).
 
-To rotate the code, replace `DEFAULT_CODE_SHA256` with the SHA-256 of a new one; every old session stops working. `VIBE_AGENT_BUILDER_DISABLED=1` turns builder mode off.
+After unlocking, the browser gets a signed, expiring session cookie (HttpOnly, Secure, SameSite=Strict) that never contains the code. It is signed with `VIBE_AGENT_VERIFICATION_SECRET` (or `VIBE_AGENT_BUILDER_SESSION_SECRET`). The code is removed from the address bar right away. You can also paste the code on `/builder`.
+
+Ending sessions: set `VIBE_AGENT_BUILDER_SESSIONS_NOT_BEFORE` to the current Unix time to sign out every builder session, or rotate the code or the secret. `VIBE_AGENT_BUILDER_DISABLED=1` turns builder mode off.
 
 **What it unlocks:** no invite code and no keys in the browser (it uses the deployment's own keys, or Vercel AI Gateway with no key at all), a `max` depth (24 rounds / 120 tool calls), enterprise tier, stress up to ×50, any model ID, automatic ownership for your own sites (`OWNER_HOSTS` in `agent/builder.py`; the verify panel only appears for other sites), challenge-file ownership for other sites without Redis, and live runs without Redis (the report stays in the tab).
 
@@ -38,7 +40,14 @@ Two ways in:
 - **Email link.** Enter an email, get a single-use link that expires in 15 minutes. The link opens `/signin`, which then confirms it with a POST, so email scanners that pre-fetch links can't use it up. Redis stores only SHA-256 hashes of link tokens and session IDs. The session cookie is HttpOnly, Secure, SameSite=Lax and lasts 30 days. Needs Upstash Redis plus `RESEND_API_KEY` and `VIBE_AGENT_EMAIL_FROM` (a sender on a domain verified in Resend). Set `VIBE_AGENT_PUBLIC_URL` to pin the link's host.
 - **Builder code.** The owner console unlock described above.
 
-Google and enterprise SSO are shown as "Soon" and are not wired up. A signed-in email account identifies the user; it does not yet grant scan access or scope runs to that user.
+Google and enterprise SSO are shown as "Soon" and are not wired up. A signed-in email account does not grant scan access by itself. It does own the runs it starts: their reports are readable only by that account and the operator (workspace token or builder), and `/app` lists only that account's runs. Runs started without signing in work as before, readable by anyone holding their unguessable link.
+
+## Operations
+
+- **Logs.** Every API handler writes one JSON object per line to stderr (`agent/log.py`), which Vercel's runtime logs capture: `scan.start`, `scan.finish`, `tool.failed`, `scan.failed` with a traceback, and so on. Failures shown to users carry an error ID (`scan failed (error 1a2b3c4d)`) that matches the log line. Request bodies, cookies, tokens and keys are never logged. `VIBE_AGENT_LOG_LEVEL` sets the threshold.
+- **Time budget.** Vercel stops functions at 300s, so investigation stops after 180s there (`VIBE_AGENT_INVESTIGATE_BUDGET_S` overrides it). Deep and max runs say so in the live thread, and each report records `loop.time_budget_s` and which limit stopped the run.
+- **Authorization statement.** Live API scans (not builder runs or dry runs) must send `confirmation` equal to the statement below. The scan form already requires it.
+- **Client IPs for rate limiting** come from Vercel's forwarding headers on Vercel, and from the socket elsewhere unless `VIBE_AGENT_TRUST_PROXY_HEADERS=1`.
 
 ## Settings → Keys (bring your own provider)
 

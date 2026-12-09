@@ -42,6 +42,7 @@ from .request_context import (
     set_provider_keys,
 )
 from . import job_store as _job_store
+from . import log as _log
 
 try:
     from .openai_client import OpenAIError
@@ -78,8 +79,8 @@ def _emit(cb: EventCb, event: Dict[str, Any]) -> None:
             pass
 
 
-def _investigation_deadline() -> Optional[float]:
-    """Monotonic deadline for the investigate loop, or None for no limit."""
+def _investigation_budget_s() -> float:
+    """Seconds the investigate loop may run, or 0 for no limit."""
     raw = (os.environ.get("VIBE_AGENT_INVESTIGATE_BUDGET_S") or "").strip()
     if raw:
         try:
@@ -90,6 +91,12 @@ def _investigation_deadline() -> Optional[float]:
         seconds = 180.0
     else:
         seconds = 0.0
+    return max(seconds, 0.0)
+
+
+def _investigation_deadline() -> Optional[float]:
+    """Monotonic deadline for the investigate loop, or None for no limit."""
+    seconds = _investigation_budget_s()
     return time.monotonic() + seconds if seconds > 0 else None
 
 
@@ -312,6 +319,7 @@ def _run_job_impl(
                     report["tool_calls"].append({"tool": "stress", "args": {"url": url, "multiplier": m}, "result": {"stdout": text}})
                     emit("tool_result", tool="stress", ok=True, preview=text)
             except Exception as e:
+                _log.warning("stress.failed", job_id=job_id, error=str(e)[:300])
                 report["errors"].append(f"Stress failed: {e}")
                 emit("error", text=str(e))
 
@@ -390,6 +398,16 @@ def _run_job_impl(
     # Serverless functions are hard-killed at their max duration (300s on
     # Vercel). Stop investigating early enough to still synthesize a report.
     investigate_deadline = _investigation_deadline()
+    budget_s = _investigation_budget_s()
+    report["loop"]["time_budget_s"] = int(budget_s) if budget_s else None
+    report["loop"]["max_rounds"] = profile.max_rounds
+    if budget_s and profile.name in {"deep", "max"}:
+        # Be upfront: on a serverless host the clock, not the round count,
+        # usually ends deep runs. The report records which limit stopped it.
+        emit("notice", text=(
+            f"{profile.name.title()} depth allows up to {profile.max_rounds} rounds, but this host "
+            f"limits investigation to about {int(budget_s)}s. The report will say which limit was reached."
+        ))
     for round_i in range(profile.max_rounds):
         check_cancel()
         if len(report["tool_calls"]) >= profile.max_tool_calls:
@@ -514,6 +532,7 @@ def _run_job_impl(
                 emit("tool_result", tool=name, ok=False, preview=str(e))
                 messages.append({"role": "tool", "tool_call_id": tc_id, "content": f"BLOCKED: {e}"})
             except Exception as e:
+                _log.warning("tool.failed", tool=name, job_id=job_id, error=str(e)[:300])
                 report["errors"].append(f"Tool {name} failed: {e}")
                 emit("tool_result", tool=name, ok=False, preview=str(e))
                 messages.append({"role": "tool", "tool_call_id": tc_id, "content": f"ERROR: {e}"})
@@ -585,6 +604,7 @@ def _run_job_impl(
                 })
                 emit("review", model=report["review"]["model"], text=review_text[:4000])
         except Exception as exc:
+            _log.warning("review.failed", job_id=job_id, error=str(exc)[:300])
             report["errors"].append(f"Independent review unavailable: {exc}")
             emit("error", text="Independent review unavailable; continuing with collected evidence.")
 
@@ -622,6 +642,7 @@ def _run_job_impl(
                 report["report_text"] = content
                 emit("agent_message", text=content[:8000])
         except Exception as e:
+            _log.warning("synthesis.failed", job_id=job_id, error=str(e)[:300])
             report["errors"].append(f"Synthesis failed: {e}")
             report["report_text"] = _local_findings_fallback(report)
             emit("agent_message", text=report["report_text"])

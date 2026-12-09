@@ -53,12 +53,25 @@ class BuilderCodeTests(unittest.TestCase):
         with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_CODE_SHA256": digest}, clear=True):
             self.assertTrue(builder.check_code(CODE))
 
-    def test_committed_hash_is_default_and_can_be_disabled(self):
+    def test_committed_hash_only_on_the_owners_project(self):
+        # A fork or self-hosted copy must not accept the upstream owner's code.
         with patch.dict(os.environ, {}, clear=True):
-            self.assertTrue(builder.is_configured())
-            self.assertFalse(builder.check_code(CODE))
-            self.assertFalse(builder.check_code("short"))
-        with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_DISABLED": "1"}, clear=True):
+            self.assertFalse(builder.is_configured())
+        with patch.dict(os.environ, {"VERCEL": "1", "VERCEL_PROJECT_ID": "prj_someone_else",
+                                     "VERCEL_PROJECT_PRODUCTION_URL": "fork.vercel.app"}, clear=True):
+            self.assertFalse(builder.is_configured())
+        owner_envs = (
+            {"VERCEL_PROJECT_ID": next(iter(builder.OWNER_PROJECT_IDS))},
+            {"VERCEL_PROJECT_PRODUCTION_URL": "vibe-agent-six.vercel.app"},
+            {"VIBE_AGENT_BUILDER_USE_DEFAULT": "1"},
+        )
+        for env in owner_envs:
+            with patch.dict(os.environ, env, clear=True):
+                self.assertTrue(builder.is_configured())
+                self.assertFalse(builder.check_code(CODE))
+                self.assertFalse(builder.check_code("short"))
+        with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_USE_DEFAULT": "1",
+                                     "VIBE_AGENT_BUILDER_DISABLED": "1"}, clear=True):
             self.assertFalse(builder.is_configured())
 
     def test_committed_hash_is_a_real_sha256(self):
@@ -78,6 +91,46 @@ class BuilderCodeTests(unittest.TestCase):
             self.assertIsNone(builder.session_from_headers({"Cookie": "va_builder=%%%"}))
         with patch.dict(os.environ, {"VIBE_AGENT_BUILDER_CODE": "a-different-code-456"}, clear=True):
             self.assertIsNone(builder.session_from_headers(_cookie_header()))
+
+    def test_signed_session_never_contains_the_code(self):
+        env = {**ENV, "VIBE_AGENT_VERIFICATION_SECRET": "s" * 40}
+        with patch.dict(os.environ, env, clear=True):
+            cookie = builder.session_cookies(CODE, "me")[0]
+            self.assertTrue(cookie.startswith("va_builder=vbs1."))
+            self.assertNotIn(builder._b64(CODE.encode()), cookie)
+            self.assertNotIn(CODE, cookie)
+            session = builder.session_from_headers(_cookie_header())
+            self.assertIsNotNone(session)
+            self.assertNotEqual(session["code"], CODE)
+            # Legacy cookies that carry the raw code are refused in signed mode.
+            legacy = {"Cookie": "va_builder=" + builder._b64(CODE.encode())}
+            self.assertIsNone(builder.session_from_headers(legacy))
+            # Tampered tokens are refused.
+            bad = _cookie_header()["Cookie"].replace("vbs1.", "vbs1.x", 1)
+            self.assertIsNone(builder.session_from_headers({"Cookie": bad}))
+
+    def test_signed_sessions_can_be_revoked(self):
+        env = {**ENV, "VIBE_AGENT_VERIFICATION_SECRET": "s" * 40}
+        with patch.dict(os.environ, env, clear=True):
+            headers = _cookie_header()
+            self.assertIsNotNone(builder.session_from_headers(headers))
+        # Everything issued before a cut-off time stops working.
+        with patch.dict(os.environ, {**env, "VIBE_AGENT_BUILDER_SESSIONS_NOT_BEFORE": "99999999999"}, clear=True):
+            self.assertIsNone(builder.session_from_headers(headers))
+        # Rotating the code ends every session.
+        with patch.dict(os.environ, {**env, "VIBE_AGENT_BUILDER_CODE": "a-brand-new-owner-code"}, clear=True):
+            self.assertIsNone(builder.session_from_headers(headers))
+        # So does rotating the secret.
+        with patch.dict(os.environ, {**env, "VIBE_AGENT_VERIFICATION_SECRET": "t" * 40}, clear=True):
+            self.assertIsNone(builder.session_from_headers(headers))
+
+    def test_signed_session_proofs_round_trip(self):
+        env = {**ENV, "VIBE_AGENT_VERIFICATION_SECRET": "s" * 40}
+        with patch.dict(os.environ, env, clear=True):
+            material = builder.session_from_headers(_cookie_header())["code"]
+            proof = builder.issue_proof(material, "other.example")
+            self.assertTrue(builder.proof_valid(material, "https://other.example", proof))
+            self.assertFalse(builder.proof_valid(CODE, "https://other.example", proof))
 
     def test_cookies_are_httponly_secure_strict(self):
         for cookie in builder.session_cookies(CODE, "me"):

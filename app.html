@@ -266,7 +266,7 @@
       const locked = e.status === 401 || e.status === 503;
       Object.values(panels).forEach(p => p.innerHTML = '<div class="empty error"><strong>' +
         (locked ? 'Workspace is locked' : 'Could not load the workspace') + '</strong>' +
-        esc(locked ? message + '. Enter the workspace token above and choose Unlock.' : message) + '</div>');
+        esc(locked ? message + '. Sign in to see your own runs, or enter the workspace token above and choose Unlock.' : message) + '</div>');
       renderStats();
     }
   }

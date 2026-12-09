@@ -16,9 +16,9 @@ from dataclasses import dataclass
 from typing import List, Optional
 from urllib.parse import urlsplit
 
-# Legacy confirmation phrase. No longer enforced (scope + ownership
-# verification are the real gates); kept so older clients and the CLI
-# that still send it keep working.
+# Explicit authorization statement. The hosted API requires it on live,
+# non-builder scans (api._security.confirmation_error); scope and ownership
+# verification remain the technical gates.
 CONFIRM_PHRASE = "I OWN OR AM AUTHORIZED TO TEST THESE TARGETS"
 
 # Optional private invite code. Store only its SHA-256 digest server-side.
