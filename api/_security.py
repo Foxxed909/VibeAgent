@@ -89,8 +89,21 @@ def has_operator_token(handler) -> bool:
     return bool(expected and supplied and hmac.compare_digest(supplied.encode(), expected.encode()))
 
 
-def require_scan_access(handler, access_code: Optional[str]) -> bool:
-    """Fail closed for paid/model-backed scans unless an operator configured access."""
+def account_plan(handler) -> str:
+    """The signed-in account's active plan: "free", "pro" or "team"."""
+    from agent import billing
+
+    owner = request_owner(handler)
+    return billing.plan_for(owner["account"]) if owner else "free"
+
+
+def require_scan_access(handler, access_code: Optional[str], tier: Optional[str] = None) -> bool:
+    """Fail closed for paid/model-backed scans unless an operator configured access.
+
+    Access comes from the operator token, a private invite code, or an active
+    paid plan on the signed-in account. Through a plan, the Enterprise scope
+    needs Team; Pro covers the Hobby scope.
+    """
     api_token = (os.environ.get("VIBE_AGENT_API_TOKEN") or "").strip()
     supplied = _header_token(handler, "X-VibeAgent-Token")
     if api_token and supplied and hmac.compare_digest(supplied, api_token):
@@ -101,6 +114,13 @@ def require_scan_access(handler, access_code: Optional[str]) -> bool:
     if is_valid_trial_code(access_code):
         return True
     if (os.environ.get("VIBE_AGENT_ALLOW_UNAUTHENTICATED_SCANS") or "").strip().lower() in {"1", "true", "yes"}:
+        return True
+
+    plan = account_plan(handler)
+    if plan in {"pro", "team"}:
+        if str(tier or "hobby").strip().lower() == "enterprise" and plan != "team":
+            _write_json_error(handler, 402, "The Enterprise scope is part of the Team plan. Switch to Hobby or upgrade to Team.")
+            return False
         return True
 
     configured = bool(

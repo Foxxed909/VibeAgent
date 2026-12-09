@@ -125,26 +125,44 @@
     /* Boundary rules: the flag field */
     .rules { background: var(--flag); color: var(--on-flag); }
     .rules h2 { color: var(--on-flag); }
-    .rules .lede { color: color-mix(in srgb, var(--on-flag) 86%, transparent); }
+    .rules .lede { color: var(--on-flag); }
     .rules ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0; border-top: 2px solid color-mix(in srgb, var(--on-flag) 40%, transparent); }
     .rules li { padding: 22px 24px 4px 0; display: grid; gap: 6px; }
     .rules li b { font-weight: 700; font-size: 1.02rem; }
-    .rules li span { color: color-mix(in srgb, var(--on-flag) 86%, transparent); font-size: .92rem; }
+    .rules li span { color: var(--on-flag); font-size: .92rem; }
     .rules code { font-size: .82rem; overflow-wrap: anywhere; }
 
     /* Pricing */
-    .price-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
-    .price-table th, .price-table td { padding: 14px 20px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; font-size: .94rem; }
-    .price-table thead th { vertical-align: bottom; padding-top: 24px; padding-bottom: 20px; }
-    .price-table thead th:not(:first-child) { width: 34%; }
-    .price-table tbody th { font-weight: 500; color: var(--ink-3); width: 32%; }
-    .price-table td + td, .price-table th + th { border-left: 1px solid var(--line); }
-    .price-table .tier { font-size: 1.3rem; font-weight: 700; font-stretch: 112%; }
-    .price-table .price { font-size: 2.2rem; font-weight: 800; font-stretch: 108%; letter-spacing: -.03em; line-height: 1.1; margin-top: 6px; }
-    .price-table .price small { font-size: .95rem; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
-    .price-table .who { color: var(--ink-2); font-weight: 400; font-size: .9rem; margin-top: 4px; }
-    .price-table tfoot td { border-bottom: 0; padding: 20px; }
-    .dash { color: var(--ink-3); }
+    .plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+    .plan { padding: 28px; display: grid; grid-template-rows: auto 1fr auto; gap: 22px; }
+    .plan + .plan { border-left: 1px solid var(--line); }
+    .plan-pick { background: var(--flag-tint); box-shadow: inset 0 0 0 2px var(--flag); border-radius: var(--radius-lg); margin: -1px; position: relative; z-index: 1; }
+    .plan-pick + .plan { border-left: 0; }
+    .plan-head h3 { font-size: 1.3rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .plan-head .badge { background: var(--surface); color: var(--flag-strong); }
+    .amount { margin-top: 10px; color: var(--ink-3); font-size: .95rem; }
+    .amount span { font-size: 2.5rem; font-weight: 800; font-stretch: 108%; letter-spacing: -.03em; line-height: 1; color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+    .who { color: var(--ink-2); font-size: .92rem; margin-top: 6px; }
+    .plan-list { list-style: none; padding: 0; display: grid; gap: 10px; align-content: start; font-size: .93rem; color: var(--ink-2); }
+    .plan-list li { position: relative; padding-left: 26px; }
+    .plan-list li::before { content: ""; position: absolute; left: 2px; top: .45em; width: 10px; height: 6px; border-left: 2px solid var(--flag); border-bottom: 2px solid var(--flag); transform: rotate(-45deg); }
+    .plan-list b { color: var(--ink); font-weight: 600; }
+    .plan-msg { margin-top: 16px; }
+    .plan-foot { margin-top: 16px; font-size: .86rem; color: var(--ink-3); }
+
+    /* FAQ */
+    .faq-sec { padding-top: 0; }
+    .faq-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; align-items: start; }
+    .faq-grid .section-head { margin-bottom: 0; position: sticky; top: 92px; }
+    .faq { border-top: 1px solid var(--line); }
+    .faq details { border-bottom: 1px solid var(--line); }
+    .faq summary { list-style: none; cursor: pointer; padding: 20px 40px 20px 0; font-weight: 600; font-size: 1.04rem; position: relative; border-radius: var(--radius); }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: ""; position: absolute; right: 8px; top: 50%; width: 9px; height: 9px; margin-top: -7px; border-right: 2px solid var(--flag); border-bottom: 2px solid var(--flag); transform: rotate(45deg); transition: transform .2s var(--ease-out), margin .2s var(--ease-out); }
+    .faq details[open] summary::after { transform: rotate(-135deg); margin-top: -2px; }
+    .faq summary:hover { color: var(--flag-strong); }
+    .faq details p { color: var(--ink-2); padding: 0 40px 22px 0; max-width: 68ch; }
+    .faq code { font-size: .82rem; overflow-wrap: anywhere; }
 
     .selfhost { border-top: 1px solid var(--line); padding: 72px 0; }
     .selfhost-inner { display: flex; justify-content: space-between; gap: 32px; align-items: center; flex-wrap: wrap; }
@@ -152,7 +170,9 @@
     .selfhost p { color: var(--ink-2); margin-top: 10px; max-width: 60ch; }
 
     @media (max-width: 1020px) {
-      .hero-grid, .report-grid { grid-template-columns: 1fr; }
+      .hero-grid, .report-grid, .faq-grid { grid-template-columns: 1fr; }
+      .faq-grid { gap: 28px; }
+      .faq-grid .section-head { position: static; }
       .steps { grid-template-columns: 1fr 1fr; row-gap: 40px; }
       .steps::before { display: none; }
     }
@@ -178,18 +198,12 @@
       .plat-legend div + div { border-left: 0; border-top: 1px solid var(--line); }
       .finding dl { grid-template-columns: 1fr; gap: 2px; }
       .finding dd { margin-bottom: 8px; }
-      .price-table, .price-table thead, .price-table tbody, .price-table tfoot { display: block; }
-      .price-table tr { display: grid; grid-template-columns: 1fr 1fr; }
-      .price-table th, .price-table td { padding: 10px 12px; font-size: .88rem; }
-      .price-table thead th:first-child, .price-table tfoot td:first-child { display: none; }
-      .price-table thead th:not(:first-child) { width: auto; }
-      .price-table thead th:nth-child(2), .price-table tbody td:nth-of-type(1), .price-table tfoot td:nth-child(2) { border-left: 0; }
-      .price-table tbody th { grid-column: 1 / -1; width: auto; padding-bottom: 0; border-bottom: 0; font-size: .76rem; font-weight: 600; }
-      .price-table tbody td { border-top: 0; }
-      .price-table .price { font-size: 1.6rem; }
-      .price-table tfoot td { padding: 12px; }
-      .price-table tfoot td { display: grid; }
-      .price-table tfoot .btn { white-space: normal; padding: 8px 10px; min-height: 48px; height: 100%; line-height: 1.25; font-size: .88rem; }
+      .plans { grid-template-columns: 1fr; }
+      .plan { padding: 22px; }
+      .plan + .plan { border-left: 0; border-top: 1px solid var(--line); }
+      .plan-pick + .plan { border-top: 0; }
+      .faq summary { padding: 18px 36px 18px 0; font-size: 1rem; }
+      .faq details p { padding-right: 0; }
       .plat .t { font-size: 17px; }
       .plat .t-strong { font-size: 19px; }
       .plat .t-ok { font-size: 14px; letter-spacing: .02em; }
@@ -205,7 +219,7 @@
       <nav aria-label="Primary">
         <a href="#how">How it works</a>
         <a href="#agents">Agents</a>
-        <a href="#tiers">Tiers</a>
+        <a href="#pricing">Pricing</a>
         <a href="/deploy">Self-host</a>
         <a href="/app">Workspace</a>
         <a href="/settings">Keys</a>
@@ -218,7 +232,7 @@
           <nav aria-label="Menu">
             <a href="#how">How it works</a>
             <a href="#agents">Agents</a>
-            <a href="#tiers">Tiers</a>
+            <a href="#pricing">Pricing</a>
             <a href="/deploy">Self-host</a>
             <a href="/app">Workspace</a>
             <a href="/settings">Keys</a>
@@ -239,7 +253,7 @@
             <a href="/scan" class="btn btn-primary btn-lg">Start a scan <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-arrow"/></svg></a>
             <a href="/thread?demo=vibe" class="btn btn-lg"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Watch a demo run</a>
           </div>
-          <p class="hero-note">The demo runs in your browser on sample data. No signup, no key, no requests to any site.</p>
+          <p class="hero-note">The demo runs in your browser on sample data: no signup, no key, no requests to any site. Live scans start at <a href="#pricing">$29 a month</a>.</p>
           <div class="gate" aria-label="Every live scan requires">
             <span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-flag"/></svg>Exact targets only</span>
             <span><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-shield"/></svg>Ownership proof per host</span>
@@ -394,34 +408,91 @@
       </div>
     </section>
 
-    <section id="tiers" aria-labelledby="tiers-title">
+    <section id="pricing" aria-labelledby="pricing-title">
       <div class="wrap">
         <div class="section-head">
-          <h2 id="tiers-title">Two tiers. Same boundary.</h2>
-          <p class="lede">Only test what you own or are explicitly authorized to test.</p>
+          <h2 id="pricing-title">Start free. Pay when you scan for real.</h2>
+          <p class="lede">Every plan keeps the same boundary: exact targets, ownership proof for each host, and your own model keys, so model usage is billed to your provider account, not marked up here.</p>
         </div>
-        <div class="table-wrap" style="border:0;background:none">
-          <table class="price-table">
-            <thead>
-              <tr>
-                <th scope="col"><span class="sr-only">Capability</span></th>
-                <th scope="col"><div class="tier">Hobby</div><div class="who">Indie builders and side projects</div></th>
-                <th scope="col"><div class="tier">Enterprise</div><div class="who">Companies that need broader scope</div></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><th scope="row">Targets</th><td>Exact target URLs only. Exact Vercel app hostnames allowed</td><td>Exact hosts, URLs &amp; IP ranges</td></tr>
-              <tr><th scope="row">Agents</th><td>VibeAgent + BreakAgent</td><td>VibeAgent + BreakAgent</td></tr>
-              <tr><th scope="row">Depth</th><td>Quick, Standard</td><td>Quick, Standard, Deep</td></tr>
-              <tr><th scope="row">Authorized stress checks</th><td><span class="dash">With a private invite</span></td><td>Platform-capped or org-managed</td></tr>
-              <tr><th scope="row">Execution</th><td>Portable autonomous execution</td><td>Portable, plus optional approved worker-tools</td></tr>
-              <tr><th scope="row">Contacts</th><td><span class="dash">—</span></td><td>Company name, contact and emergency stop contact</td></tr>
-              <tr><th scope="row">Reports</th><td>Structured JSON + SARIF</td><td>Structured JSON + SARIF</td></tr>
-            </tbody>
-            <tfoot>
-              <tr><td></td><td><a href="/scan" class="btn btn-primary btn-block">Start a Hobby scan</a></td><td><a href="/scan" class="btn btn-block">Start an Enterprise scan</a></td></tr>
-            </tfoot>
-          </table>
+        <div class="plans">
+          <div class="plan">
+            <div class="plan-head">
+              <h3>Free</h3>
+              <p class="amount"><span>$0</span></p>
+              <p class="who">Try it, or run your own copy</p>
+            </div>
+            <ul class="plan-list">
+              <li>Demo run in your browser, no signup</li>
+              <li>Dry runs that check scope and settings</li>
+              <li>Live scans with a private invite</li>
+              <li>Quick and Standard depth</li>
+              <li>Reports kept 24 hours</li>
+            </ul>
+            <a href="/thread?demo=vibe" class="btn btn-block"><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Watch a demo run</a>
+          </div>
+          <div class="plan plan-pick">
+            <div class="plan-head">
+              <h3>Pro <span class="badge neutral">Most builders</span></h3>
+              <p class="amount"><span>$29</span> per month</p>
+              <p class="who">For indie apps you ship and own</p>
+            </div>
+            <ul class="plan-list">
+              <li><b>Live scans of your verified hosts</b></li>
+              <li>Hobby scope: exact URLs. Exact Vercel app hostnames allowed</li>
+              <li>Quick, Standard and <b>Deep</b> depth</li>
+              <li>Reports kept <b>30 days</b> in your workspace</li>
+              <li>JSON and SARIF exports</li>
+            </ul>
+            <button type="button" class="btn btn-primary btn-block" data-plan="pro">Get Pro</button>
+          </div>
+          <div class="plan">
+            <div class="plan-head">
+              <h3>Team</h3>
+              <p class="amount"><span>$99</span> per month</p>
+              <p class="who">For companies with broader scope</p>
+            </div>
+            <ul class="plan-list">
+              <li>Everything in Pro</li>
+              <li><b>Enterprise scope</b>: hosts, URLs and IP ranges</li>
+              <li>Company and emergency-stop contacts on every run</li>
+              <li><b>Stress checks</b>, platform-capped or org-managed</li>
+              <li>Optional approved worker-tools execution</li>
+            </ul>
+            <button type="button" class="btn btn-block" data-plan="team">Get Team</button>
+          </div>
+        </div>
+        <p class="plan-msg msg-error" id="plan-msg" role="alert" hidden></p>
+        <p class="plan-foot">Prices in US dollars. Cancel any time from Manage billing in your workspace. Self-hosting stays free.</p>
+      </div>
+    </section>
+
+    <section class="faq-sec" aria-labelledby="faq-title">
+      <div class="wrap faq-grid">
+        <div class="section-head">
+          <h2 id="faq-title">Questions before you scan</h2>
+          <p class="lede">Something else? The <a href="/deploy">self-host guide</a> covers how every guard works.</p>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Can I scan a site I don't own?</summary>
+            <p>Only with explicit authorization, and the platform checks for it. Each host needs a fresh, host-bound token served at <code>/.well-known/vibeagent-verification.txt</code> before any live request goes out. Without it the scan doesn't start.</p>
+          </details>
+          <details>
+            <summary>Will it break my production app?</summary>
+            <p>Every depth has a fixed budget of tools, rounds and retests, and requests never follow redirects or reach private networks. Stress checks only run on the Team plan or with an invite, only when you turn them on, and are platform-capped unless your organization manages the limits.</p>
+          </details>
+          <details>
+            <summary>What happens to my model keys?</summary>
+            <p>Keys you save stay in that browser tab's session storage. They're sent over HTTPS only when you launch a scan, then forwarded to the provider you chose. They're never stored on the server or shared with another account.</p>
+          </details>
+          <details>
+            <summary>What does a scan cost on top of the plan?</summary>
+            <p>Only the model usage on your own provider account. A free OpenRouter key runs the Nemotron model at no cost; paid models bill you directly at their normal rates.</p>
+          </details>
+          <details>
+            <summary>Who can see my reports?</summary>
+            <p>Reports from a signed-in account are private to that account. Anyone else gets a "not found". You can download any report as JSON or SARIF and keep it as long as you like.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -446,5 +517,40 @@
       <span>Authorized testing only. Exact targets. No exceptions.</span>
     </div>
   </footer>
+  <script>
+    (() => {
+      const msg = document.getElementById("plan-msg");
+      const buttons = document.querySelectorAll("[data-plan]");
+      let state = {billing: {enabled: false, plans: []}, plan: "free", signed_in: false};
+      const names = {pro: "Pro", team: "Team"};
+      fetch("/api/auth").then(r => r.json()).then(d => {
+        state = d || state;
+        buttons.forEach(b => {
+          const plan = b.dataset.plan;
+          if (state.plan === plan) { b.textContent = "Your plan · Manage"; b.dataset.manage = "1"; }
+          else if (!(state.billing && state.billing.enabled && (state.billing.plans || []).includes(plan))) { b.textContent = names[plan] + " · opening soon"; b.disabled = true; }
+        });
+      }).catch(() => {});
+      function say(text) { msg.textContent = text; msg.hidden = !text; }
+      buttons.forEach(b => b.addEventListener("click", async () => {
+        say("");
+        const plan = b.dataset.plan;
+        const label = b.textContent;
+        b.disabled = true; b.textContent = "Opening checkout…";
+        try {
+          const res = await fetch("/api/auth", {method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(b.dataset.manage ? {action: "portal"} : {action: "checkout", plan})});
+          const data = await res.json().catch(() => ({}));
+          if (data.url) { location.assign(data.url); return; }
+          if (res.status === 401) {
+            localStorage.setItem("va_pending_plan", JSON.stringify({plan, at: Date.now()}));
+            location.assign("/signin"); return;
+          }
+          say(data.error || "Checkout didn't open. Try again.");
+        } catch { say("Couldn't reach the server. Try again."); }
+        b.disabled = false; b.textContent = label;
+      }));
+    })();
+  </script>
 </body>
 </html>

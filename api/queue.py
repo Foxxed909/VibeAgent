@@ -90,7 +90,7 @@ class handler(BaseHTTPRequestHandler):
             return self._json(400, {"ok": False, "error": "queued stress mode and dry-run are not supported"})
         if customer_keys_required():
             return self._json(403, {"ok": False, "error": "Shared-customer scans must use personal model keys in the live browser mode; queue jobs cannot store customer keys."})
-        if not require_scan_access(self, data.get("access_code")):
+        if not require_scan_access(self, data.get("access_code"), data.get("tier")):
             return
         problem = confirmation_error(data)
         if problem:

@@ -87,6 +87,8 @@
     </div>
   </div>
 
+  <p class="note" id="billing-note" role="status" hidden style="margin-bottom:16px"><svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-check"/></svg><span id="billing-text"></span><button class="btn btn-sm" id="billing-manage" type="button" hidden style="margin-left:auto">Manage billing</button></p>
+
   <section class="auth" aria-label="Workspace access">
     <svg class="icon" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>
     <label for="workspace-token">Workspace token</label>
@@ -107,6 +109,36 @@
 </main>
 
 <script>
+  (async () => {
+    const note = document.getElementById('billing-note');
+    const text = document.getElementById('billing-text');
+    const manage = document.getElementById('billing-manage');
+    const justPaid = new URLSearchParams(location.search).get('billing') === 'success';
+    if (justPaid) history.replaceState({}, '', '/app');
+    let d = {};
+    try { d = await (await fetch('/api/auth')).json(); } catch { return; }
+    const names = {pro: 'Pro', team: 'Team'};
+    if (names[d.plan]) {
+      text.textContent = (justPaid ? 'Thanks! ' : '') + 'You\'re on ' + names[d.plan] + ': live scans, Deep depth and reports kept 30 days.';
+    } else if (justPaid) {
+      text.textContent = 'Payment received. Your plan switches on within a minute; refresh if it hasn\'t yet.';
+    } else return;
+    note.hidden = false;
+    if (d.has_subscription) {
+      manage.hidden = false;
+      manage.addEventListener('click', async () => {
+        manage.disabled = true;
+        try {
+          const r = await fetch('/api/auth', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'portal'})});
+          const j = await r.json();
+          if (j.url) { location.assign(j.url); return; }
+          text.textContent = j.error || 'Couldn\'t open billing.';
+        } catch { text.textContent = 'Couldn\'t reach the server.'; }
+        manage.disabled = false;
+      });
+    }
+  })();
+
   const panels = {
     runs: document.getElementById('panel-runs'),
     findings: document.getElementById('panel-findings'),
