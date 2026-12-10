@@ -22,6 +22,7 @@ from api._security import (
     check_rate_limit,
     confirmation_error,
     request_owner,
+    account_plan,
     parse_provider_keys,
     read_json_body,
     require_allowed_origin,
@@ -98,7 +99,7 @@ class handler(BaseHTTPRequestHandler):
                 ensure_durable_store()
         except RuntimeError:
             return self._json(503, {"ok": False, "error": "persistent scan storage is not configured"})
-        if not dry and not require_scan_access(self, data.get("access_code")):
+        if not dry and not require_scan_access(self, data.get("access_code"), auth.tier):
             return
         if not dry:
             problem = confirmation_error(data)
@@ -112,9 +113,10 @@ class handler(BaseHTTPRequestHandler):
             problem = personal_key_error(model or (os.environ.get("VIBEAGENT_MODEL") or ""), provider_keys)
             if problem:
                 return self._json(400, {"ok": False, "error": problem})
-        depth = resolve_depth(auth.tier, data.get("depth"), auth.access_code)
+        plan = account_plan(self)
+        depth = resolve_depth(auth.tier, data.get("depth"), auth.access_code, plan)
         stress_m, stress_mode = resolve_stress(
-            auth.tier, auth.access_code, data.get("stress_multiplier"), data.get("stress_mode")
+            auth.tier, auth.access_code, data.get("stress_multiplier"), data.get("stress_mode"), plan
         )
         if any(is_operator_approved_proof(t, ownership_proofs.get(normalize_target(t))) for t in targets):
             if depth != "quick" or stress_m:
@@ -147,6 +149,8 @@ class handler(BaseHTTPRequestHandler):
             owner = None if dry else request_owner(self)
             if owner:
                 report["owner"] = owner
+                if plan != "free":
+                    report["plan"] = plan
             try:
                 save_job(report)
             except Exception as exc:

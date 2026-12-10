@@ -22,6 +22,12 @@ JOBS_DIR = Path(os.environ.get("VIBEAGENT_JOBS_DIR", "/tmp/vibeagent_jobs"))
 KV_URL = (os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL") or "").rstrip("/")
 KV_TOKEN = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN") or ""
 TTL_SECONDS = int(os.environ.get("VIBEAGENT_JOB_TTL") or DEFAULT_JOB_TTL)
+PAID_TTL_SECONDS = max(TTL_SECONDS, int(os.environ.get("VIBEAGENT_PAID_JOB_TTL", str(30 * 86400))))  # Pro/Team: 30 days
+
+
+def report_ttl(report: Dict[str, Any]) -> int:
+    """Reports from paid plans are kept longer."""
+    return PAID_TTL_SECONDS if report.get("plan") in {"pro", "team"} else TTL_SECONDS
 
 
 def ensure_durable_store() -> None:
@@ -108,7 +114,7 @@ def save_job(report: Dict[str, Any]) -> str:
     payload = json.dumps(report)
 
     if _kv_enabled():
-        _kv_command("SET", _kv_key(job_id), payload, "EX", TTL_SECONDS)
+        _kv_command("SET", _kv_key(job_id), payload, "EX", report_ttl(report))
         _kv_command("LREM", JOBS_INDEX_KEY, 0, job_id)
         _kv_command("LPUSH", JOBS_INDEX_KEY, job_id)
         _kv_command("LTRIM", JOBS_INDEX_KEY, 0, 99)

@@ -30,6 +30,7 @@ from api._security import (
     confirmation_error,
     parse_provider_keys,
     request_owner,
+    account_plan,
     read_json_body,
     require_allowed_origin,
     require_scan_access,
@@ -119,6 +120,7 @@ class handler(BaseHTTPRequestHandler):
             access_code=data.get("access_code") or None,
         )
 
+        plan = "free"
         if is_builder:
             # Owner console: no invite code; tier labels are filled in for them.
             auth.access_code = None
@@ -131,9 +133,10 @@ class handler(BaseHTTPRequestHandler):
                 data.get("stress_multiplier"), data.get("stress_mode")
             )
         else:
-            depth = resolve_depth(auth.tier, data.get("depth"), auth.access_code)
+            plan = account_plan(self)
+            depth = resolve_depth(auth.tier, data.get("depth"), auth.access_code, plan)
             stress_m, stress_mode = resolve_stress(
-                auth.tier, auth.access_code, data.get("stress_multiplier"), data.get("stress_mode")
+                auth.tier, auth.access_code, data.get("stress_multiplier"), data.get("stress_mode"), plan
             )
         if not is_builder and any(is_operator_approved_proof(t, ownership_proofs.get(normalize_target(t))) for t in targets):
             if depth != "quick" or stress_m:
@@ -178,7 +181,7 @@ class handler(BaseHTTPRequestHandler):
                     ensure_durable_store()
             except RuntimeError:
                 return self._json(503, {"ok": False, "error": "persistent scan storage is not configured"})
-            if not dry and not require_scan_access(self, data.get("access_code")):
+            if not dry and not require_scan_access(self, data.get("access_code"), auth.tier):
                 return
         if not dry and not is_builder:
             problem = confirmation_error(data)
@@ -244,6 +247,8 @@ class handler(BaseHTTPRequestHandler):
             )
             if owner:
                 report["owner"] = owner
+                if plan != "free":
+                    report["plan"] = plan
             if is_builder and not persist:
                 # No Redis configured: the browser keeps the live report.
                 report["stored"] = False

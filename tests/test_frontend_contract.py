@@ -82,7 +82,7 @@ class BrowserContractTests(unittest.TestCase):
         self.assertIn('document.getElementById("scan_api_token").value.trim()', verification)
         self.assertIn('"X-VibeAgent-Token": scanApiToken', verification)
         self.assertIn('access_code: document.getElementById("access_code").value.trim()', verification)
-        self.assertIn("Add your self-hosted scan API token or private invite", verification)
+        self.assertIn("Sign in on a Pro or Team plan, or add a private invite code", verification)
 
     def test_demo_is_separate_and_never_calls_scanning_apis(self):
         scan = (ROOT / "scan.html").read_text(encoding="utf-8")

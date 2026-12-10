@@ -203,7 +203,7 @@
             <div class="field">
               <label class="label" for="access_code">Private invite code <span class="opt">· optional</span></label>
               <input class="input" id="access_code" name="access_code" placeholder="Enter a private invite if you have one" autocomplete="off" />
-              <p class="hint">Invite codes are private and validated only on the server.</p>
+              <p class="hint" id="access-hint">Not needed on a <a href="/#pricing">Pro or Team plan</a> while you're signed in. Invite codes are validated only on the server.</p>
             </div>
             <details class="disclose">
               <summary><svg class="icon icon-sm" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>Deployment administrator (self-hosted only)</summary>
@@ -225,9 +225,9 @@
                 <select class="select" id="depth" name="depth">
                   <option value="quick">Quick · up to 4 rounds</option>
                   <option value="standard" selected>Standard · up to 12 rounds</option>
-                  <option value="deep" id="depth-deep">Deep · up to 15 rounds (Enterprise / invite)</option>
+                  <option value="deep" id="depth-deep">Deep · up to 15 rounds (Pro, Team, Enterprise or invite)</option>
                 </select>
-                <p class="hint">Hobby without a private invite: Quick and Standard only.</p>
+                <p class="hint">Free Hobby scans: Quick and Standard only.</p>
               </div>
               <div class="field">
                 <label class="label" for="execution_backend">Execution backend</label>
@@ -266,7 +266,7 @@
                     <option value="20">×20</option>
                     <option value="50" id="stress-50" disabled>×50 (Enterprise org-managed)</option>
                   </select>
-                  <p class="hint">Requires Enterprise or a valid private invite. Platform-capped by default.</p>
+                  <p class="hint">Requires Enterprise, the Team plan or a valid private invite. Platform-capped by default.</p>
                 </div>
                 <div id="stress-mode-wrap" class="enterprise-only" style="display:none">
                   <label class="check">
@@ -394,6 +394,14 @@
   </script>
 
   <script>
+    let userPlan = "free";
+    fetch("/api/auth").then(r => r.json()).then(d => {
+      if (d && (d.plan === "pro" || d.plan === "team")) {
+        userPlan = d.plan;
+        const hint = document.getElementById("access-hint");
+        if (hint) hint.textContent = "Your " + (d.plan === "pro" ? "Pro" : "Team") + " plan covers live scans, so you don't need an invite.";
+      }
+    }).catch(() => {});
     const CONFIRM = "I OWN OR AM AUTHORIZED TO TEST THESE TARGETS";
     // Settings → Keys is tab-scoped. Never fetch keys from another user,
     // an admin endpoint, the server environment, or another website.
@@ -660,7 +668,7 @@
         const data = await res.json();
         if (!data.ok) {
           verifyMessage.textContent = (res.status === 401 && !scanApiToken && !document.getElementById("access_code").value.trim())
-            ? "Add your self-hosted scan API token or private invite code above, then retry verification."
+            ? "Sign in on a Pro or Team plan, or add a private invite code above, then retry verification."
             : (data.error || "Verification failed.");
           return;
         }
@@ -707,7 +715,8 @@
 
       const accessCode = document.getElementById("access_code").value.trim();
       const scanApiToken = document.getElementById("scan_api_token").value.trim();
-      const hasInvite = Boolean(accessCode);
+      const hasInvite = Boolean(accessCode) || userPlan === "pro" || userPlan === "team";
+      const canStress = Boolean(accessCode) || userPlan === "team";
       const confirm = document.getElementById("confirm").value.trim();
       if (confirm !== CONFIRM) {
         err.textContent = "Confirmation phrase does not match."; err.hidden = false; return;
@@ -779,8 +788,8 @@
           err.hidden = false; return;
         }
       }
-      if (payload.stress_multiplier && !(hasInvite || effectiveTier === "enterprise")) {
-        err.textContent = "Stress requires Enterprise or a valid private invite."; err.hidden = false; return;
+      if (payload.stress_multiplier && !(canStress || effectiveTier === "enterprise")) {
+        err.textContent = "Stress requires Enterprise, the Team plan or a valid private invite."; err.hidden = false; return;
       }
 
       const btn = document.getElementById("submit");
