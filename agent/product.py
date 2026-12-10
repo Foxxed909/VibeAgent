@@ -28,9 +28,10 @@ def resolve_builder_stress(multiplier, stress_mode: Optional[str]) -> Tuple[Opti
     return m, mode
 
 
-def resolve_depth(tier: str, depth: Optional[str], access_code: Optional[str]) -> str:
+def resolve_depth(tier: str, depth: Optional[str], access_code: Optional[str], plan: str = "free") -> str:
     d = depth.strip().lower() if isinstance(depth, str) else "standard"
-    trial = is_valid_trial_code(access_code)
+    # A private invite or a paid plan (Pro/Team) unlocks Deep.
+    trial = is_valid_trial_code(access_code) or plan in {"pro", "team"}
     # Trial code may use deep; plain hobby cannot
     if tier == "hobby" and not trial:
         if d not in HOBBY_DEPTHS:
@@ -46,11 +47,13 @@ def resolve_stress(
     access_code: Optional[str],
     multiplier: Optional[int],
     stress_mode: Optional[str],
+    plan: str = "free",
 ) -> Tuple[Optional[int], str]:
-    """Returns (multiplier_or_None, mode capped|org)."""
+    """Returns (multiplier_or_None, mode capped|org). Stress checks come with
+    a private invite or the Team plan; Pro does not include them."""
     if not multiplier:
         return None, "capped"
-    trial = is_valid_trial_code(access_code)
+    trial = is_valid_trial_code(access_code) or plan == "team"
     enterprise = (tier or "").lower() == "enterprise"
 
     if not (trial or enterprise):

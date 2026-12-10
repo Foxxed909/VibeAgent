@@ -202,6 +202,18 @@
       showAccount("acct-form-wrap"); loadStatus();
     });
 
+    // A plan picked on the pricing page before signing in: go straight on to checkout.
+    async function continueCheckout() {
+      let pending = null;
+      try { pending = JSON.parse(localStorage.getItem("va_pending_plan") || "null"); } catch {}
+      localStorage.removeItem("va_pending_plan");
+      if (!pending || !pending.plan || Date.now() - (pending.at || 0) > 3600e3) return;
+      try {
+        const {data} = await api("/api/auth", {action: "checkout", plan: pending.plan});
+        if (data.url) location.assign(data.url);
+      } catch { /* stay signed in; they can pick the plan again */ }
+    }
+
     async function verifyFromLink() {
       const params = new URLSearchParams(location.search);
       const token = params.get("token");
@@ -214,6 +226,7 @@
         if (res.ok && data.ok) {
           $("who").textContent = data.email || "";
           showAccount("signed-in");
+          await continueCheckout();
           return;
         }
         $("verify-msg").textContent = data.error || "This link didn't work.";

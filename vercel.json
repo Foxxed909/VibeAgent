@@ -36,5 +36,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/billing/webhook",
+      "destination": "/api/auth?stripe=webhook"
+    }
   ]
 }
