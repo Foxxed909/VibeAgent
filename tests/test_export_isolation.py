@@ -91,3 +91,17 @@ class ExportIsolation(unittest.TestCase):
             report.write_text(json.dumps({**job, **change}))
             with self.assertRaises(ValueError):
                 self.exporter._read_job(report)
+
+    def test_nested_private_fields_are_redacted_in_all_formats(self):
+        row = {"title": "fixture", "evidence": [
+            {"password": "fixture-secret", "accessToken": "fixture-token"},
+            {"X-API-Key": "fixture-key", "detail": "visible-detail"},
+        ]}
+        with patch.dict("os.environ", {"VIBE_PRIVACY_MODE": "on"}):
+            self.assertEqual(self.export(row), 0)
+        for name in ("findings_summary.json", "vibe.sarif", "vibe-junit.xml"):
+            with self.subTest(name=name):
+                output = (self.root / "reports" / name).read_text(encoding="utf-8")
+                self.assertIn("visible-detail", output)
+                for value in ("fixture-secret", "fixture-token", "fixture-key"):
+                    self.assertNotIn(value, output)

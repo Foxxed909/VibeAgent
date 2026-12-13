@@ -111,11 +111,25 @@ def sanitize_text(value):
     return text
 
 
+_PRIVATE_FIELDS = {
+    "authorization", "proxyauthorization", "cookie", "setcookie", "password",
+    "passwd", "secret", "clientsecret", "apikey", "xapikey", "token",
+    "accesstoken", "refreshtoken", "idtoken", "sessionid", "privatekey",
+}
+
+
 def sanitize_data(value):
     if isinstance(value, str):
         return sanitize_text(value)
     if isinstance(value, dict):
-        return {sanitize_text(k): sanitize_data(v) for k, v in value.items()}
+        cleaned = {}
+        for key, item in value.items():
+            field = re.sub("[^a-z0-9]", "", str(key).lower())
+            if privacy_enabled() and field in _PRIVATE_FIELDS:
+                cleaned[sanitize_text(key)] = "<redacted>"
+            else:
+                cleaned[sanitize_text(key)] = sanitize_data(item)
+        return cleaned
     if isinstance(value, list):
         return [sanitize_data(item) for item in value]
     if isinstance(value, tuple):
