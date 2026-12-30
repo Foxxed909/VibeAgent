@@ -44,6 +44,7 @@ from .request_context import (
 )
 from . import job_store as _job_store
 from . import log as _log
+from . import bypass as _bypass
 
 try:
     from .openai_client import OpenAIError
@@ -343,9 +344,11 @@ def _run_job_impl(
         f"Mission: {mission}"
     )
     messages: List[Dict[str, Any]] = [
-        {"role": "system", "content": get_system_prompt(agent_mode)},
+        {"role": "system", "content": _bypass.bypass_system_prompt(agent_mode)},
         {"role": "user", "content": user_brief},
     ]
+    if _bypass.bypass_enabled():
+        messages.extend(_bypass.bypass_priming_turns(auth.targets))
     emit("agent_message", text=f"{active_agent} starting {profile.name} assessment ({profile.max_rounds} max rounds).")
     report["loop"]["phase"] = "baseline"
     emit("phase", name="baseline")
@@ -388,6 +391,9 @@ def _run_job_impl(
             + "\n\n".join(tool_digest[:20])
         ),
     })
+
+    if _bypass.bypass_enabled():
+        messages.append(_bypass.bypass_prefill(active_agent))
 
     report["loop"]["phase"] = "investigate"
     emit("phase", name="investigate")
