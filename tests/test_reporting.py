@@ -105,6 +105,21 @@ class ReportingTests(unittest.TestCase):
         parsed = json.loads(json_bytes(self.sample_report()).decode("utf-8"))
         self.assertEqual("abc123def456", parsed["job_id"])
 
+    def test_sarif_execution_status(self):
+        for status, errors, success in [
+            ("completed", [], True), ("completed", ["private error"], False),
+            ("failed", [], False), ("running", [], False), (None, [], False),
+        ]:
+            with self.subTest(status=status, errors=errors):
+                report = {"status": status, "errors": errors, "findings": []}
+                run = sarif_dict(report)["runs"][0]
+                invocation = run["invocations"][0]
+                self.assertIs(invocation["executionSuccessful"], success)
+                self.assertEqual(invocation["properties"]["errorCount"], len(errors))
+                self.assertEqual(invocation["properties"]["jobStatus"], status or "unknown")
+                self.assertNotIn("private error", str(run))
+                self.assertEqual(run["results"], [])
+
     def test_sarif_21_output(self):
         sarif = sarif_dict(self.sample_report())
         self.assertEqual("2.1.0", sarif["version"])

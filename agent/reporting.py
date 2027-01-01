@@ -123,6 +123,15 @@ def sarif_dict(report: Dict[str, Any]) -> Dict[str, Any]:
                 }
             },
             "results": results,
+            "invocations": [{
+                "executionSuccessful": (
+                    report.get("status") == "completed" and not report.get("errors")
+                ),
+                "properties": {
+                    "jobStatus": report.get("status") or "unknown",
+                    "errorCount": len(report.get("errors") or []),
+                },
+            }],
             "properties": {
                 "jobId": report.get("job_id"),
                 "agentMode": report.get("agent_mode") or "vibe",
