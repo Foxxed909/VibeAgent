@@ -1,6 +1,8 @@
 """Offline regression tests for evidence boundaries."""
 import xml.etree.ElementTree as ET
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -91,6 +93,31 @@ class ExportIsolation(unittest.TestCase):
             report.write_text(json.dumps({**job, **change}))
             with self.assertRaises(ValueError):
                 self.exporter._read_job(report)
+
+    def test_cli_redacts_malformed_urls_without_dropping_the_report(self):
+        job = self.root / "job.json"
+        job.write_text(json.dumps({"status": "completed", "findings": [{
+            "title": "Synthetic evidence",
+            "evidence": "Invalid https://[fixture.invalid/opaque-path then "
+                        "valid https://[2001:db8::1]/docs",
+        }]}), encoding="utf-8")
+        outputs = [self.root / name for name in ("report.sarif", "report.xml", "report.json")]
+        entry = Path(sarif_export.__file__)
+        result = subprocess.run([
+            sys.executable, str(entry), "--report", str(job),
+            "--sarif-out", str(outputs[0]), "--junit-out", str(outputs[1]),
+            "--json-out", str(outputs[2]),
+        ], capture_output=True, text=True, timeout=5,
+            env={**os.environ, "VIBE_PRIVACY_MODE": "on"})
+        self.assertEqual(0, result.returncode, result.stderr)
+        for path in outputs:
+            with self.subTest(path=path.name):
+                content = path.read_text(encoding="utf-8")
+                self.assertIn("Synthetic evidence", content)
+                self.assertIn("/docs", content)
+                self.assertNotIn("opaque-path", content)
+                self.assertNotIn("fixture.invalid", content)
+                self.assertNotIn("2001:db8::1", content)
 
     def test_nested_private_fields_are_redacted_in_all_formats(self):
         row = {"title": "fixture", "evidence": [

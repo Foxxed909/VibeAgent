@@ -81,7 +81,11 @@ def _sanitize_url(match):
     while raw and raw[-1] in ".,;":
         trail = raw[-1] + trail
         raw = raw[:-1]
-    parsed = urllib.parse.urlsplit(raw)
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+    except ValueError:
+        # Malformed URL evidence can still contain private hosts or paths.
+        return "<url>" + trail
     if not parsed.scheme or not parsed.netloc:
         return raw + trail
     path = _sanitize_path(parsed.path or "/")
