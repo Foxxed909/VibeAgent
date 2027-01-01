@@ -105,3 +105,28 @@ class ExportIsolation(unittest.TestCase):
                 self.assertIn("visible-detail", output)
                 for value in ("fixture-secret", "fixture-token", "fixture-key"):
                     self.assertNotIn(value, output)
+
+    def test_markdown_credentials_in_all_formats(self):
+        examples = [
+            "**App password:** `fixture-only`",
+            "**Password**: `fixture-only, with spaces; extra-part`",
+            "__API key:__ fixture-only",
+            "`token` = `fixture-only`",
+            "**Authorization:** Bearer fixture-only",
+            "Password: fixture-only",
+            "Password:\nfixture-only",
+            "`password:` `fixture-only`",
+            "**password:**fixture-only",
+        ]
+        with patch.dict("os.environ", {"VIBE_PRIVACY_MODE": "on"}):
+            for example in examples:
+                with self.subTest(example=example):
+                    row = {"title": "fixture", "severity": "high",
+                           "evidence": example + "\nvisible-detail"}
+                    self.assertEqual(self.export(row, fail_on="high"), 1)
+                    for name in ("findings_summary.json", "vibe.sarif", "vibe-junit.xml"):
+                        with self.subTest(name=name):
+                            output = (self.root / "reports" / name).read_text(encoding="utf-8")
+                            self.assertNotIn("fixture-only", output)
+                            self.assertNotIn("extra-part", output)
+                            self.assertIn("visible-detail", output)

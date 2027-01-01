@@ -17,10 +17,14 @@ _IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 _IPV6_RE = re.compile(r"\b(?:[0-9a-f]{1,4}:){2,}[0-9a-f]{0,4}(?::[0-9a-f]{1,4})*\b", re.IGNORECASE)
 _MAC_RE = re.compile(r"\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b", re.IGNORECASE)
 _WINDOWS_USER_RE = re.compile(r"C:\\Users\\[^\\\s]+", re.IGNORECASE)
+# Markdown can close emphasis before or after the separator. Consume the
+# whole inline code span so spaces and punctuation cannot expose a suffix.
 _SECRET_LINE_RE = re.compile(
-    r"(?i)\b(authorization|cookie|set-cookie|x-api-key|api[_ -]?key|token|secret|password)\s*[:=]\s*[^\s,;]+"
+    r"(?i)(?:\b|(?<=_))(authorization|cookie|set-cookie|x-api-key|api[_ -]?key|token|secret|password)"
+    r"[*_`]{0,3}[ \t]*[:=](?:[*_]{1,3}|`(?=[ \t]))?\s*"
+    r"(?:(?:bearer|basic)[ \t]+)?"
+    r"(?:`+[^`\r\n]*(?:`+|(?=\r?\n|$))|[^\s,;]+)"
 )
-_AUTH_HEADER_RE = re.compile(r"(?i)\bauthorization\s*[:=]\s*(?:bearer|basic)?\s*[^\s,;]+")
 _BEARER_RE = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+")
 _BASIC_RE = re.compile(r"(?i)\bbasic\s+[A-Za-z0-9._~+/=-]+")
 _JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]*\b")
@@ -96,10 +100,9 @@ def sanitize_text(value):
 
     text = str(value)
     text = _URL_RE.sub(_sanitize_url, text)
-    text = _AUTH_HEADER_RE.sub("Authorization=<redacted>", text)
+    text = _SECRET_LINE_RE.sub(lambda m: f"{m.group(1)}=<redacted>", text)
     text = _BEARER_RE.sub("Bearer <redacted>", text)
     text = _BASIC_RE.sub("Basic <redacted>", text)
-    text = _SECRET_LINE_RE.sub(lambda m: f"{m.group(1)}=<redacted>", text)
     text = _JWT_RE.sub("<jwt>", text)
     text = _API_KEY_RE.sub("<api-key>", text)
     text = _EMAIL_RE.sub("<email>", text)
